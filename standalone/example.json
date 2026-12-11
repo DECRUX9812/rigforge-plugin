@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "name": "Architect articulated desk lamp",
+  "mission": "Four-joint architect lamp — yaw base, shoulder, elbow and wrist — reaching 160 mm with a printed conical shade on brass accents.",
+  "parts": [
+    {
+      "id": "base",
+      "kind": "rbox",
+      "size": [180, 140, 12],
+      "r": 2.5,
+      "at": [0, 0, 6],
+      "print": true,
+      "mat": "shell"
+    },
+    {
+      "id": "base_ring",
+      "kind": "torus",
+      "R": 30,
+      "r": 3.5,
+      "axis": "z",
+      "at": [0, 0, 9.5],
+      "parent": "base",
+      "mat": "brass"
+    },
+    {
+      "id": "column",
+      "kind": "cyl",
+      "r": 13,
+      "h": 90,
+      "axis": "z",
+      "at": [0, 0, 51],
+      "parent": "base",
+      "mat": "metal",
+      "joint": "yaw"
+    },
+    {
+      "id": "collar",
+      "kind": "ring",
+      "ro": 18,
+      "ri": 13,
+      "h": 8,
+      "axis": "z",
+      "at": [0, 0, 43],
+      "parent": "column",
+      "mat": "brass",
+      "joint": "yaw"
+    },
+    {
+      "id": "shoulder_servo",
+      "kind": "cyl",
+      "r": 16,
+      "h": 30,
+      "axis": "y",
+      "at": [0, 0, 45],
+      "parent": "column",
+      "mat": "servo",
+      "joint": "yaw"
+    },
+    {
+      "id": "lower_arm",
+      "kind": "rbox",
+      "size": [26, 18, 180],
+      "r": 2,
+      "at": [0, 0, 135],
+      "parent": "column",
+      "print": true,
+      "mat": "shell",
+      "joint": "shoulder"
+    },
+    {
+      "id": "elbow_servo",
+      "kind": "cyl",
+      "r": 15,
+      "h": 42,
+      "axis": "y",
+      "at": [0, 0, 90],
+      "parent": "lower_arm",
+      "mat": "servo",
+      "joint": "shoulder"
+    },
+    {
+      "id": "upper_arm",
+      "kind": "rbox",
+      "size": [20, 16, 160],
+      "r": 1.5,
+      "at": [80, 0, 90],
+      "parent": "lower_arm",
+      "rot": [0, 90, 0],
+      "print": true,
+      "mat": "shell",
+      "joint": "elbow"
+    },
+    {
+      "id": "wrist_servo",
+      "kind": "cyl",
+      "r": 11,
+      "h": 22,
+      "axis": "y",
+      "at": [0, 0, 80],
+      "parent": "upper_arm",
+      "mat": "servo",
+      "joint": "elbow"
+    },
+    {
+      "id": "shade",
+      "kind": "lathe",
+      "profile": [[22, 30], [70, -30], [66, -30], [18, 30]],
+      "at": [35, 0, 80],
+      "parent": "upper_arm",
+      "rot": [0, -90, 0],
+      "print": true,
+      "mat": "accent",
+      "joint": "wrist"
+    },
+    {
+      "id": "bulb",
+      "kind": "sphere",
+      "r": 9,
+      "at": [0, 0, -18],
+      "parent": "shade",
+      "mat": "glass",
+      "joint": "wrist"
+    }
+  ],
+  "joints": [
+    {
+      "id": "yaw",
+      "label": "Base yaw",
+      "axis": "z",
+      "pivot": [0, 0, 12],
+      "min": -160,
+      "max": 160
+    },
+    {
+      "id": "shoulder",
+      "label": "Shoulder",
+      "axis": "y",
+      "pivot": [0, 0, 102],
+      "min": -60,
+      "max": 60,
+      "parent": "yaw"
+    },
+    {
+      "id": "elbow",
+      "label": "Elbow",
+      "axis": "y",
+      "pivot": [0, 0, 282],
+      "min": -110,
+      "max": 110,
+      "parent": "shoulder"
+    },
+    {
+      "id": "wrist",
+      "label": "Wrist",
+      "axis": "y",
+      "pivot": [160, 0, 282],
+      "min": -100,
+      "max": 100,
+      "parent": "elbow"
+    }
+  ],
+  "steps": [
+    "Print the base, lower arm, upper arm and shade at 0.2 mm layers with four walls; brass parts are bought, not printed.",
+    "Press the yaw servo into the base pocket and fix the column with four M3 screws, horn pointing up.",
+    "Bolt the shoulder and elbow servos through their side plates with the horns facing +Y, then snap the arms onto the horns.",
+    "Clip the shade to the wrist horn, route the LED wires down the upper arm and zip-tie them at the elbow before powering the yaw axis."
+  ]
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Schneider Electric Acti9 iC60N A9F74116",
+    "url": "https://eshop.se.com/sg/ic60n-miniature-circuit-breaker-1p-16a-c-curve-a9f74116.html",
+    "category": "Electrical",
+    "tags": ["MCB", "miniature circuit breaker", "1P", "16A", "C curve", "DIN rail"],
+    "formats": ["Product page"],
+    "access": "Check regional CAD availability"
+  },
+  {
+    "name": "Schneider Electric Acti9 iC60N dimension drawings",
+    "url": "https://download.se.com/files?p_Doc_Ref=Acti-9-Catalogue-EN&p_File_Name=Acti-9-Miniature-Circuit-Breaker-Catalogue.pdf&p_enDocType=Catalog#page=39",
+    "category": "Electrical",
+    "tags": ["MCB", "miniature circuit breaker", "clearance", "envelope", "DIN rail"],
+    "formats": ["PDF"],
+    "access": "Manufacturer catalog, check current SKU dimensions"
+  }
+]

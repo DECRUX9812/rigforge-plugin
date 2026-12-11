@@ -40,6 +40,10 @@ const C = {
 const GLOBAL_CSS = `
 [data-rf="root"] * { box-sizing: border-box; }
 [data-rf="root"] button, [data-rf="root"] [role="button"] { font: inherit; }
+/* WCAG 2.2 target size (minimum) is 24x24. Inline styles set explicit heights on
+   the dense rows — a pose chip is 18px, a compass button 23px — and min-height
+   beats height, so one rule lifts every control without touching its look. */
+[data-rf="root"] button, [data-rf="root"] [role="button"] { min-height: 24px; }
 [data-rf="root"] button:focus-visible,
 [data-rf="root"] input:focus-visible,
 [data-rf="root"] textarea:focus-visible,
@@ -346,12 +350,32 @@ const S = {
     fontWeight: 600,
   },
   viewChip: {
-    padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'transparent',
+    // WCAG 2.2 target size is 24x24: these sat at 23px and are the most-used
+    // controls in the product (the overlay row).
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    minHeight: '24px', padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'transparent',
     color: C.faint, fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.06em', cursor: 'pointer',
   },
+  viewPlay: {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '24px',
+    padding: '4px 10px', borderRadius: '5px', border: `1px solid rgba(255,106,26,0.45)`,
+    background: 'rgba(255,106,26,0.10)', color: C.accent,
+    fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.08em', cursor: 'pointer',
+  },
   viewChipOn: {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '24px',
     padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'rgba(255,106,26,0.16)',
     color: C.accent, fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.06em', cursor: 'pointer',
+  },
+  moveChip: {
+    position: 'absolute', left: '12px', bottom: '96px', display: 'flex', alignItems: 'center',
+    gap: '8px', padding: '5px 8px 5px 10px', borderRadius: '6px',
+    border: `1px solid ${C.accentLine}`, background: 'rgba(255,106,26,0.10)',
+    fontFamily: C.mono, fontSize: '9.5px', color: C.accent, letterSpacing: '0.04em', zIndex: 6,
+  },
+  moveChipBtn: {
+    padding: '2px 6px', borderRadius: '4px', border: 'none', background: 'rgba(255,106,26,0.22)',
+    color: C.accent, fontFamily: C.mono, fontSize: '9px', letterSpacing: '0.08em', cursor: 'pointer',
   },
   viewHint: { fontFamily: C.mono, fontSize: '9.5px', color: C.faint, letterSpacing: '0.04em', whiteSpace: 'nowrap' },
 
@@ -398,19 +422,22 @@ const S = {
   jointTop: { display: 'flex', justifyContent: 'space-between', fontFamily: C.mono, fontSize: '9.5px', color: C.faint },
 
   // ── spec rail ───────────────────────────────────────────────────────────
+  // nine tabs must fit a 374px rail: wrap to a second row rather than
+  // hiding CODE and STEPS behind an invisible horizontal scroll
   tabs: {
-    display: 'flex', gap: '1px', padding: '0 4px', borderBottom: `1px solid ${C.line}`,
-    background: C.panel, overflowX: 'auto', scrollbarWidth: 'none',
+    display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1px 0', padding: '0 4px',
+    borderBottom: `1px solid ${C.line}`, background: C.panel,
   },
   tab: {
-    padding: '11px 9px 10px', fontFamily: C.sans, fontSize: '11px', fontWeight: 600,
-    letterSpacing: '0.05em', color: C.faint, cursor: 'pointer', borderBottom: '2px solid transparent',
-    background: 'transparent', border: 'none',
+    padding: '9px 2px 8px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 600,
+    letterSpacing: '0.03em', color: C.faint, cursor: 'pointer', borderBottom: '2px solid transparent',
+    background: 'transparent', border: 'none', textAlign: 'center', whiteSpace: 'nowrap',
   },
   tabOn: {
-    padding: '11px 9px 10px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 700,
-    letterSpacing: '0.06em', color: C.accent, cursor: 'pointer', borderBottom: `2px solid ${C.accent}`,
+    padding: '9px 2px 8px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 700,
+    letterSpacing: '0.03em', color: C.accent, cursor: 'pointer', borderBottom: `2px solid ${C.accent}`,
     background: 'transparent', borderTop: 'none', borderLeft: 'none', borderRight: 'none',
+    textAlign: 'center', whiteSpace: 'nowrap',
   },
   tabBody: { overflowY: 'auto', padding: '14px 16px 48px', flex: '1 1 auto', minHeight: 0 },
 
@@ -596,8 +623,4 @@ function relTime(ts) {
   const hrs = Math.round(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
   return `${Math.round(hrs / 24)}d ago`
-}
-
-function slug(text) {
-  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'build'
 }

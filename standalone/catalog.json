@@ -1,0 +1,874 @@
+[
+  {
+    "name": "TraceParts",
+    "url": "https://www.traceparts.com/en",
+    "category": "General",
+    "tags": ["multi-vendor", "component library", "worldwide", "STEP", "fasteners", "electrical", "pneumatics"],
+    "formats": ["STEP", "IGES", "SolidWorks", "CATIA", "Creo", "Inventor", "DXF", "3D PDF"],
+    "access": "Free account required for downloads; some catalogues need supplier approval"
+  },
+  {
+    "name": "3Dfindit (CADENAS)",
+    "url": "https://www.3dfindit.com/en/",
+    "category": "General",
+    "tags": ["multi-vendor", "component search", "worldwide", "geometric search", "DIN rail", "fasteners"],
+    "formats": ["STEP", "IGES", "SolidWorks", "CATIA", "Creo", "Inventor", "JT", "DXF"],
+    "access": "Free account required for downloads"
+  },
+  {
+    "name": "3D ContentCentral (Dassault Systèmes)",
+    "url": "https://www.3dcontentcentral.com/",
+    "category": "General",
+    "tags": ["multi-vendor", "supplier-certified", "SOLIDWORKS", "electronics", "mechanical"],
+    "formats": ["STEP", "IGES", "SolidWorks", "Parasolid", "DXF", "3D PDF"],
+    "access": "Free account required"
+  },
+  {
+    "name": "GrabCAD Community Library",
+    "url": "https://grabcad.com/library",
+    "category": "General",
+    "tags": ["community", "user-uploaded", "large volume", "worldwide", "3D printing"],
+    "formats": ["STEP", "IGES", "STL", "SolidWorks", "CATIA", "Creo", "Inventor", "SketchUp"],
+    "access": "Free account required; model quality and licences vary by uploader"
+  },
+  {
+    "name": "CADENAS PARTsolutions",
+    "url": "https://www.partsolutions.com/",
+    "category": "General",
+    "tags": ["multi-vendor", "enterprise", "component search", "configurators"],
+    "formats": ["STEP", "IGES", "Native CAD", "JT", "DXF"],
+    "access": "Check provider terms; some catalogues require a manufacturer or enterprise account"
+  },
+  {
+    "name": "PARTcommunity",
+    "url": "https://b2b.partcommunity.com/",
+    "category": "General",
+    "tags": ["multi-vendor", "manufacturer catalogues", "component library", "legacy portal"],
+    "formats": ["STEP", "IGES", "Native CAD", "DXF"],
+    "access": "Free account required for downloads"
+  },
+  {
+    "name": "McMaster-Carr",
+    "url": "https://www.mcmaster.com/cad",
+    "category": "Mechanical",
+    "tags": ["fasteners", "bearings", "pneumatics", "raw materials", "MRO", "US"],
+    "formats": ["STEP", "SolidWorks", "IGES", "DXF", "3D PDF"],
+    "access": "Free CAD download, no account required; sales mainly US and Canada"
+  },
+  {
+    "name": "MISUMI",
+    "url": "https://www.misumi.com/",
+    "category": "Mechanical",
+    "tags": ["configurable components", "linear motion", "fixtures", "fasteners", "worldwide"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Free account required for CAD downloads; regional sites vary"
+  },
+  {
+    "name": "igus CAD Library",
+    "url": "https://www.igus.com/cad",
+    "category": "Mechanical",
+    "tags": ["cable carriers", "linear guides", "bearings", "robotics", "polymer"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Free download after free registration"
+  },
+  {
+    "name": "item24",
+    "url": "https://www.item24.com/",
+    "category": "Mechanical",
+    "tags": ["aluminium extrusion", "modular framing", "workstations", "guarding"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data available from product configurators"
+  },
+  {
+    "name": "Bosch Rexroth",
+    "url": "https://www.boschrexroth.com/",
+    "category": "Automation",
+    "tags": ["linear motion", "hydraulics", "pneumatics", "drive technology", "aluminium framing"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; some CAD data requires a portal account"
+  },
+  {
+    "name": "80/20 Inc",
+    "url": "https://8020.net/",
+    "category": "Mechanical",
+    "tags": ["t-slot extrusion", "modular framing", "workstations", "guarding"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD downloads offered from product pages"
+  },
+  {
+    "name": "Bossard",
+    "url": "https://www.bossard.com/",
+    "category": "Mechanical",
+    "tags": ["fasteners", "screws", "studs", "catalogue", "Europe"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms; account may be required for CAD downloads"
+  },
+  {
+    "name": "Würth Industrie Service",
+    "url": "https://www.wuerth-industrie.com/",
+    "category": "Mechanical",
+    "tags": ["fasteners", "C-parts", "industrial supply", "Europe"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms; customer account may be required"
+  },
+  {
+    "name": "Accu",
+    "url": "https://www.accu.co.uk/",
+    "category": "Mechanical",
+    "tags": ["fasteners", "precision screws", "washers", "UK"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Free CAD downloads; account recommended"
+  },
+  {
+    "name": "Fastenal",
+    "url": "https://www.fastenal.com/",
+    "category": "Mechanical",
+    "tags": ["fasteners", "MRO", "industrial supply", "US"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms; some CAD data requires an account"
+  },
+  {
+    "name": "SKF",
+    "url": "https://www.skf.com/group/products",
+    "category": "Mechanical",
+    "tags": ["bearings", "seals", "linear motion", "lubrication", "worldwide"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD models available from the product catalogue"
+  },
+  {
+    "name": "NSK",
+    "url": "https://www.nsk.com/",
+    "category": "Mechanical",
+    "tags": ["bearings", "linear guides", "ball screws", "automotive"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Schaeffler (INA / FAG)",
+    "url": "https://www.schaeffler.com/",
+    "category": "Mechanical",
+    "tags": ["bearings", "linear technology", "seals", "Europe"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data via the Schaeffler catalogue and portals"
+  },
+  {
+    "name": "NTN",
+    "url": "https://www.ntn.com/",
+    "category": "Mechanical",
+    "tags": ["bearings", "constant velocity joints", "worldwide"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Timken",
+    "url": "https://www.timken.com/",
+    "category": "Mechanical",
+    "tags": ["bearings", "power transmission", "seals", "US"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "JTEKT / Koyo",
+    "url": "https://www.jtekt.co.jp/",
+    "category": "Mechanical",
+    "tags": ["bearings", "steering", "machine tools", "Japan"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "HIWIN",
+    "url": "https://www.hiwin.com/",
+    "category": "Mechanical",
+    "tags": ["linear guides", "ball screws", "linear motors", "Taiwan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; models via product catalogue"
+  },
+  {
+    "name": "THK",
+    "url": "https://www.thk.com/",
+    "category": "Mechanical",
+    "tags": ["linear motion", "guides", "ball screws", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Gates",
+    "url": "https://www.gates.com/",
+    "category": "Mechanical",
+    "tags": ["belts", "hoses", "power transmission", "hydraulics"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "maxon motor",
+    "url": "https://www.maxonmotor.com/",
+    "category": "Mechanical",
+    "tags": ["DC motors", "gearboxes", "encoders", "robotics", "Switzerland"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data from the motor selection tool"
+  },
+  {
+    "name": "FAULHABER",
+    "url": "https://www.faulhaber.com/",
+    "category": "Mechanical",
+    "tags": ["miniature motors", "gearheads", "encoders", "precision drives"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Portescap",
+    "url": "https://www.portescap.com/",
+    "category": "Mechanical",
+    "tags": ["miniature motors", "gearboxes", "medical", "automation"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Oriental Motor",
+    "url": "https://www.orientalmotor.com/",
+    "category": "Automation",
+    "tags": ["stepper motors", "servo motors", "fans", "motion control"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data from the product search"
+  },
+  {
+    "name": "Thorlabs",
+    "url": "https://www.thorlabs.com/",
+    "category": "Mechanical",
+    "tags": ["optomechanics", "optics", "lasers", "post and breadboard", "photonics"],
+    "formats": ["STEP", "IGES", "SolidWorks", "DXF", "Zemax"],
+    "access": "Check provider terms; CAD downloads available without purchase"
+  },
+  {
+    "name": "Edmund Optics",
+    "url": "https://www.edmundoptics.com/",
+    "category": "Mechanical",
+    "tags": ["optics", "lenses", "mounts", "imaging", "photonics"],
+    "formats": ["STEP", "IGES", "SolidWorks", "Zemax"],
+    "access": "Check provider terms; CAD downloads from product pages"
+  },
+  {
+    "name": "Newport (MKS Instruments)",
+    "url": "https://www.newport.com/",
+    "category": "Mechanical",
+    "tags": ["optomechanics", "optical tables", "motion control", "photonics"],
+    "formats": ["STEP", "IGES", "SolidWorks", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "SMC",
+    "url": "https://www.smcworld.com/",
+    "category": "Automation",
+    "tags": ["pneumatics", "cylinders", "valves", "fittings", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data via SMC eCatalog"
+  },
+  {
+    "name": "Festo",
+    "url": "https://www.festo.com/",
+    "category": "Automation",
+    "tags": ["pneumatics", "electric automation", "valves", "handling", "Germany"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data via the Festo catalogue and EPLAN portal"
+  },
+  {
+    "name": "Parker Hannifin",
+    "url": "https://www.parker.com/",
+    "category": "Automation",
+    "tags": ["hydraulics", "pneumatics", "filtration", "motion control"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Norgren (IMI)",
+    "url": "https://www.norgren.com/",
+    "category": "Automation",
+    "tags": ["pneumatics", "valves", "actuators", "fittings"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Camozzi",
+    "url": "https://www.camozzi.com/",
+    "category": "Automation",
+    "tags": ["pneumatics", "cylinders", "valves", "Italy"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "CKD",
+    "url": "https://www.ckd.co.jp/",
+    "category": "Automation",
+    "tags": ["pneumatics", "fluid control", "semiconductor", "Japan"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Emerson",
+    "url": "https://www.emerson.com/",
+    "category": "Automation",
+    "tags": ["valves", "pneumatics", "measurement", "industrial automation"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Rittal",
+    "url": "https://www.rittal.com/com-en/",
+    "category": "Electrical",
+    "tags": ["enclosures", "control cabinets", "climate control", "power distribution"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD", "EPLAN"],
+    "access": "Check provider terms; CAD and EPLAN data via Rittal portal"
+  },
+  {
+    "name": "nVent (Hoffman / Schroff)",
+    "url": "https://www.nvent.com/en-us",
+    "category": "Electrical",
+    "tags": ["enclosures", "electrical protection", "cabinet accessories", "rack systems"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Fibox",
+    "url": "https://www.fibox.com/",
+    "category": "Electrical",
+    "tags": ["enclosures", "polycarbonate", "IP-rated", "Finland"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Spelsberg",
+    "url": "https://www.spelsberg.com/",
+    "category": "Electrical",
+    "tags": ["enclosures", "junction boxes", "IP-rated", "Germany"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Panduit",
+    "url": "https://www.panduit.com/",
+    "category": "Electrical",
+    "tags": ["cable management", "terminals", "wire duct", "network infrastructure"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "HellermannTyton",
+    "url": "https://www.hellermanntyton.com/",
+    "category": "Electrical",
+    "tags": ["cable ties", "cable management", "identification", "connectivity"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "LAPP",
+    "url": "https://www.lapp.com/",
+    "category": "Electrical",
+    "tags": ["cables", "connectors", "cable glands", "industrial connectivity"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "HELUKABEL",
+    "url": "https://www.helukabel.com/",
+    "category": "Electrical",
+    "tags": ["cables", "wires", "accessories", "Germany"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Belden",
+    "url": "https://www.belden.com/",
+    "category": "Electrical",
+    "tags": ["cables", "networking", "industrial connectivity", "broadcast"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Mennekes",
+    "url": "https://www.mennekes.com/",
+    "category": "Electrical",
+    "tags": ["industrial plugs", "sockets", "EV charging", "Germany"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Socomec",
+    "url": "https://www.socomec.com/",
+    "category": "Electrical",
+    "tags": ["switchgear", "fuses", "UPS", "power distribution", "France"],
+    "formats": ["STEP", "DXF", "EPLAN"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Schneider Electric",
+    "url": "https://www.se.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "miniature circuit breaker", "Acti9", "switchgear", "DIN rail", "automation"],
+    "formats": ["STEP", "IGES", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; CAD and EPLAN data via product pages and the Schneider exchange"
+  },
+  {
+    "name": "Siemens Industry Mall",
+    "url": "https://mall.industry.siemens.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "SENTRON", "switchgear", "DIN rail", "PLCs", "automation"],
+    "formats": ["STEP", "IGES", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; CAD and EPLAN data via the Industry Mall, account often required"
+  },
+  {
+    "name": "ABB",
+    "url": "https://www.abb.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "S200", "switchgear", "DIN rail", "drives", "robotics"],
+    "formats": ["STEP", "IGES", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; CAD data via ABB Library and product pages"
+  },
+  {
+    "name": "Eaton",
+    "url": "https://www.eaton.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "xPole", "switchgear", "DIN rail", "power management", "UPS"],
+    "formats": ["STEP", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Legrand",
+    "url": "https://www.legrand.com/en/",
+    "category": "Electrical",
+    "tags": ["MCB", "DX3", "switchgear", "DIN rail", "wiring devices", "France"],
+    "formats": ["STEP", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Hager",
+    "url": "https://www.hager.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "MBN", "switchgear", "DIN rail", "enclosures", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "LS Electric",
+    "url": "https://www.ls-electric.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "BK series", "switchgear", "DIN rail", "PLCs", "Korea"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "CHINT",
+    "url": "https://www.chintglobal.com/",
+    "category": "Electrical",
+    "tags": ["MCB", "NB1", "switchgear", "DIN rail", "solar", "China"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Rockwell Automation",
+    "url": "https://www.rockwellautomation.com/",
+    "category": "Automation",
+    "tags": ["PLCs", "Allen-Bradley", "drives", "safety", "industrial control"],
+    "formats": ["STEP", "IGES", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; CAD data via Product Compatibility and Download Center"
+  },
+  {
+    "name": "Mitsubishi Electric FA",
+    "url": "https://www.mitsubishielectric.com/fa/",
+    "category": "Automation",
+    "tags": ["PLCs", "servo", "inverters", "HMI", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Omron",
+    "url": "https://www.omron.com/",
+    "category": "Automation",
+    "tags": ["PLCs", "sensors", "relays", "safety", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Phoenix Contact",
+    "url": "https://www.phoenixcontact.com/",
+    "category": "Electrical",
+    "tags": ["terminal blocks", "connectors", "surge protection", "DIN rail", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; EPLAN and CAD data via product pages"
+  },
+  {
+    "name": "WAGO",
+    "url": "https://www.wago.com/",
+    "category": "Electrical",
+    "tags": ["terminal blocks", "connectors", "automation", "DIN rail", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Weidmüller",
+    "url": "https://www.weidmueller.com/",
+    "category": "Electrical",
+    "tags": ["terminal blocks", "connectors", "power supplies", "DIN rail", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "TE Connectivity",
+    "url": "https://www.te.com/",
+    "category": "Electronics",
+    "tags": ["connectors", "terminals", "relays", "sensors", "wire harness"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD models via product pages"
+  },
+  {
+    "name": "Amphenol",
+    "url": "https://www.amphenol.com/",
+    "category": "Electronics",
+    "tags": ["connectors", "RF", "military", "industrial", "automotive"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms; each business unit publishes its own data"
+  },
+  {
+    "name": "Samtec",
+    "url": "https://www.samtec.com/",
+    "category": "Electronics",
+    "tags": ["connectors", "high speed", "board-to-board", "cable assemblies"],
+    "formats": ["STEP", "IGES", "Altium", "Cadence", "Native CAD"],
+    "access": "Check provider terms; free CAD and footprints from product pages"
+  },
+  {
+    "name": "JST",
+    "url": "https://www.jst.com/",
+    "category": "Electronics",
+    "tags": ["connectors", "wire-to-board", "housings", "crimp terminals", "Japan"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Hirose Electric",
+    "url": "https://www.hirose.com/",
+    "category": "Electronics",
+    "tags": ["connectors", "board-to-board", "RF", "USB", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Würth Elektronik",
+    "url": "https://www.we-online.com/",
+    "category": "Electronics",
+    "tags": ["passives", "inductors", "connectors", "EMC", "Germany"],
+    "formats": ["STEP", "IGES", "Altium", "KiCad", "Native CAD"],
+    "access": "Check provider terms; free CAD and EDA data from product pages"
+  },
+  {
+    "name": "EPLAN Data Portal",
+    "url": "https://dataportal.eplan.com/en/",
+    "category": "Electrical",
+    "tags": ["EPLAN", "control cabinet", "device data", "macros", "DIN rail", "worldwide"],
+    "formats": ["EPLAN", "EDZ", "STEP", "DXF"],
+    "access": "Free EPLAN account required; data aimed at EPLAN users"
+  },
+  {
+    "name": "AutomationDirect",
+    "url": "https://www.automationdirect.com/",
+    "category": "Automation",
+    "tags": ["PLCs", "sensors", "enclosures", "DIN rail", "US", "budget"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD downloads from product pages"
+  },
+  {
+    "name": "Beckhoff",
+    "url": "https://www.beckhoff.com/",
+    "category": "Automation",
+    "tags": ["PC-based control", "EtherCAT", "servo", "I/O", "Germany"],
+    "formats": ["STEP", "IGES", "DXF", "EPLAN", "Native CAD"],
+    "access": "Check provider terms; CAD and EPLAN data via product pages"
+  },
+  {
+    "name": "Turck",
+    "url": "https://www.turck.com/",
+    "category": "Automation",
+    "tags": ["sensors", "fieldbus", "connectivity", "RFID", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Balluff",
+    "url": "https://www.balluff.com/",
+    "category": "Automation",
+    "tags": ["sensors", "industrial identification", "connectivity", "Germany"],
+    "formats": ["STEP", "DXF", "EPLAN"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "ifm",
+    "url": "https://www.ifm.com/",
+    "category": "Automation",
+    "tags": ["sensors", "condition monitoring", "IO-Link", "Germany"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "SICK",
+    "url": "https://www.sick.com/",
+    "category": "Automation",
+    "tags": ["sensors", "safety", "LiDAR", "machine vision", "Germany"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Banner Engineering",
+    "url": "https://www.bannerengineering.com/",
+    "category": "Automation",
+    "tags": ["sensors", "safety", "indicators", "wireless", "US"],
+    "formats": ["STEP", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Keyence",
+    "url": "https://www.keyence.com/",
+    "category": "Automation",
+    "tags": ["sensors", "machine vision", "measurement", "Japan"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms; some CAD data requires a Keyence account"
+  },
+  {
+    "name": "Cognex",
+    "url": "https://www.cognex.com/",
+    "category": "Automation",
+    "tags": ["machine vision", "barcode readers", "inspection", "US"],
+    "formats": ["STEP", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "SCHUNK",
+    "url": "https://schunk.com/",
+    "category": "Automation",
+    "tags": ["grippers", "clamping technology", "robot tooling", "Germany"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; CAD data via the SCHUNK catalogue"
+  },
+  {
+    "name": "Zimmer Group",
+    "url": "https://www.zimmer-group.com/",
+    "category": "Automation",
+    "tags": ["grippers", "robot tooling", "damping", "Germany"],
+    "formats": ["STEP", "IGES", "DXF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Yaskawa",
+    "url": "https://www.yaskawa.com/",
+    "category": "Automation",
+    "tags": ["servo", "robots", "inverters", "motion control", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "KUKA",
+    "url": "https://www.kuka.com/",
+    "category": "Automation",
+    "tags": ["industrial robots", "cobots", "robot cells", "Germany"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; robot CAD data via KUKA download centre"
+  },
+  {
+    "name": "FANUC",
+    "url": "https://www.fanuc.com/",
+    "category": "Automation",
+    "tags": ["industrial robots", "CNC", "cobots", "Japan"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "Universal Robots",
+    "url": "https://www.universal-robots.com/",
+    "category": "Automation",
+    "tags": ["cobots", "UR3", "UR5", "UR10", "end effectors", "Denmark"],
+    "formats": ["STEP", "IGES", "DXF", "Native CAD"],
+    "access": "Check provider terms; URDF and CAD via the UR download centre"
+  },
+  {
+    "name": "Robotiq",
+    "url": "https://robotiq.com/",
+    "category": "Automation",
+    "tags": ["grippers", "cobots", "robot tooling", "Canada"],
+    "formats": ["STEP", "IGES", "DXF", "URDF"],
+    "access": "Check provider terms"
+  },
+  {
+    "name": "3DEXPERIENCE Platform (Dassault Systèmes)",
+    "url": "https://www.3ds.com/3dexperience",
+    "category": "General",
+    "tags": ["platform", "CATIA", "SOLIDWORKS", "ENOVIA", "collaboration", "design data"],
+    "formats": ["STEP", "IGES", "CATIA", "Parasolid", "3DXML"],
+    "access": "Account required; platform and many apps are paid"
+  },
+  {
+    "name": "3DEXPERIENCE Marketplace (Part Supply)",
+    "url": "https://marketplace.3ds.com/",
+    "category": "General",
+    "tags": ["marketplace", "supplier catalogue", "on-demand manufacturing", "Dassault"],
+    "formats": ["STEP", "CATIA", "SolidWorks", "3DXML"],
+    "access": "Free account to browse; downloads and sourcing may require registration"
+  },
+  {
+    "name": "BIMobject",
+    "url": "https://www.bimobject.com/",
+    "category": "General",
+    "tags": ["BIM", "architecture", "manufacturer models", "Revit", "IFC"],
+    "formats": ["Revit", "IFC", "DWG", "STEP", "3D DWG"],
+    "access": "Free account required for downloads"
+  },
+  {
+    "name": "CADdetails",
+    "url": "https://www.caddetails.com/",
+    "category": "General",
+    "tags": ["BIM", "architecture", "building products", "specifications", "North America"],
+    "formats": ["DWG", "Revit", "IFC", "SketchUp", "3D PDF"],
+    "access": "Free account required for some downloads"
+  },
+  {
+    "name": "Polantis",
+    "url": "https://www.polantis.com/",
+    "category": "General",
+    "tags": ["BIM", "architecture", "building products", "France", "Europe"],
+    "formats": ["Revit", "IFC", "DWG", "SketchUp", "3DS"],
+    "access": "Check provider terms; account for downloads"
+  },
+  {
+    "name": "NASA 3D Resources",
+    "url": "https://nasa3d.arc.nasa.gov/",
+    "category": "General",
+    "tags": ["spacecraft", "public domain", "reference models", "education"],
+    "formats": ["STL", "OBJ", "3DS", "STEP"],
+    "access": "Free public access; check individual model credits and licences"
+  },
+  {
+    "name": "NIH 3D Print Exchange",
+    "url": "https://3d.nih.gov/",
+    "category": "General",
+    "tags": ["biomedical", "anatomy", "scientific models", "public repository"],
+    "formats": ["STL", "OBJ", "3MF"],
+    "access": "Free public access; licences vary per model"
+  },
+  {
+    "name": "KiCad Symbols",
+    "url": "https://gitlab.com/kicad/libraries/kicad-symbols",
+    "category": "Electronics",
+    "tags": ["schematic symbols", "open source", "EDA", "KiCad"],
+    "formats": ["KiCad"],
+    "access": "Open source, no account"
+  },
+  {
+    "name": "KiCad Footprints",
+    "url": "https://gitlab.com/kicad/libraries/kicad-footprints",
+    "category": "Electronics",
+    "tags": ["PCB footprints", "open source", "EDA", "KiCad"],
+    "formats": ["KiCad"],
+    "access": "Open source, no account"
+  },
+  {
+    "name": "KiCad 3D Packages",
+    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D",
+    "category": "Electronics",
+    "tags": ["3D component models", "open source", "EDA", "KiCad"],
+    "formats": ["STEP", "VRML", "KiCad"],
+    "access": "Open source, no account"
+  },
+  {
+    "name": "Adafruit CAD Parts",
+    "url": "https://github.com/adafruit/Adafruit_CAD_Parts",
+    "category": "Electronics",
+    "tags": ["breakout boards", "modules", "open source", "maker", "3D models"],
+    "formats": ["STEP", "STL", "F3D"],
+    "access": "Open source repository, no account"
+  },
+  {
+    "name": "SparkFun 3D Models",
+    "url": "https://github.com/sparkfun/3D_Models",
+    "category": "Electronics",
+    "tags": ["breakout boards", "modules", "open source", "maker", "3D models"],
+    "formats": ["STEP", "STL"],
+    "access": "Open source repository, no account"
+  },
+  {
+    "name": "SnapEDA / SnapMagic",
+    "url": "https://www.snapeda.com/",
+    "category": "Electronics",
+    "tags": ["PCB footprints", "symbols", "3D models", "EDA", "component search"],
+    "formats": ["Altium", "KiCad", "Eagle", "Cadence", "STEP", "Gerber"],
+    "access": "Free account; paid plans for bulk and commercial use"
+  },
+  {
+    "name": "Ultra Librarian",
+    "url": "https://www.ultralibrarian.com/",
+    "category": "Electronics",
+    "tags": ["PCB footprints", "symbols", "3D models", "EDA", "component search"],
+    "formats": ["Altium", "KiCad", "Eagle", "Cadence", "STEP"],
+    "access": "Free account required"
+  },
+  {
+    "name": "Component Search Engine (SamacSys)",
+    "url": "https://componentsearchengine.com/",
+    "category": "Electronics",
+    "tags": ["PCB footprints", "symbols", "3D models", "EDA", "distributor data"],
+    "formats": ["Altium", "KiCad", "Eagle", "Cadence", "STEP"],
+    "access": "Free account required"
+  },
+  {
+    "name": "PCB Libraries",
+    "url": "https://www.pcblibraries.com/",
+    "category": "Electronics",
+    "tags": ["IPC footprints", "land patterns", "EDA", "library tools"],
+    "formats": ["Altium", "KiCad", "Eagle", "Cadence", "Mentor"],
+    "access": "Free account for the community library; tools are paid"
+  },
+  {
+    "name": "Octopart",
+    "url": "https://www.octopart.com/",
+    "category": "Electronics",
+    "tags": ["part search", "distributor data", "datasheets", "BOM", "pricing"],
+    "formats": ["Datasheet", "EDA links"],
+    "access": "Free to search; CAD files come from partner libraries"
+  },
+  {
+    "name": "Mouser Electronics",
+    "url": "https://www.mouser.com/cad/",
+    "category": "Electronics",
+    "tags": ["distributor", "PCB footprints", "3D models", "component search", "worldwide"],
+    "formats": ["Altium", "KiCad", "Eagle", "STEP", "DXF"],
+    "access": "Free account for CAD downloads"
+  },
+  {
+    "name": "Digi-Key",
+    "url": "https://www.digikey.com/",
+    "category": "Electronics",
+    "tags": ["distributor", "EDA models", "datasheets", "component search", "worldwide"],
+    "formats": ["Altium", "KiCad", "Eagle", "STEP"],
+    "access": "Free account for CAD and EDA downloads"
+  },
+  {
+    "name": "Newark / Farnell",
+    "url": "https://www.newark.com/",
+    "category": "Electronics",
+    "tags": ["distributor", "EDA models", "datasheets", "component search", "Europe"],
+    "formats": ["Altium", "KiCad", "Eagle", "STEP"],
+    "access": "Free account for CAD downloads"
+  },
+  {
+    "name": "LCSC Electronics",
+    "url": "https://www.lcsc.com/cad",
+    "category": "Electronics",
+    "tags": ["distributor", "3D models", "PCB footprints", "JLCPCB", "China"],
+    "formats": ["STEP", "Altium", "KiCad", "Eagle"],
+    "access": "Free account for CAD and parts data"
+  },
+  {
+    "name": "JLCPCB Parts Library",
+    "url": "https://jlcpcb.com/parts",
+    "category": "Electronics",
+    "tags": ["assembly parts", "basic and extended parts", "PCB", "China"],
+    "formats": ["STEP", "Altium", "KiCad", "Gerber"],
+    "access": "Free to browse; assembly and parts data tied to a JLCPCB account"
+  }
+]
