@@ -82,7 +82,7 @@ const ARCH_TERMS = [
     /board with (a|an|the)?\s*(screen|sensor|chip|relay)/,
   ]],
   ['iot', [
-    /\biot\b/, /sensor node/, /thermostat|weather station/, /plant|soil|moisture/,
+    /\biot\b/, /sensor node/, /thermostat|weather station/, /plant|moisture/,
     /logger|beacon|tracker/, /\btag\b/, /door sensor|air quality/,
   ]],
   ['humanoid', [ /humanoid/, /biped|two.?leg/, /android|mannequin/ ]],

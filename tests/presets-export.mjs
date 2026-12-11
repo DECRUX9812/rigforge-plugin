@@ -9,13 +9,25 @@ const A = loadEngine()
 const bytes = (v) => (v instanceof ArrayBuffer ? new Uint8Array(v) : v)
 const HEAD = {
   stl: (buf) => {
-    const b = bytes(buf)
-    return b.byteLength > 84 && (b.byteLength - 84) % 50 === 0
+    const b = Buffer.from(bytes(buf))
+    if (b.length <= 84 || b.readUInt32LE(80) * 50 !== b.length - 84) return false
+    for (let at = 84; at < b.length; at += 50) {
+      for (let j = 0; j < 48; j += 4) if (!Number.isFinite(b.readFloatLE(at + j))) return false
+      if (Math.hypot(b.readFloatLE(at), b.readFloatLE(at + 4), b.readFloatLE(at + 8)) < 0.99) return false
+    }
+    return true
   },
-  glb: (buf) => Buffer.from(bytes(buf).slice(0, 4)).toString('ascii') === 'glTF',
-  step: (s) => s.startsWith('ISO-10303-21'),
-  urdf: (s) => s.includes('<robot') && s.includes('</robot>'),
-  mjcf: (s) => s.includes('<mujoco') && s.includes('</mujoco>'),
+  glb: (buf) => {
+    const b = Buffer.from(bytes(buf))
+    if (b.length < 28 || b.toString('ascii', 0, 4) !== 'glTF' || b.readUInt32LE(4) !== 2 ||
+        b.readUInt32LE(8) !== b.length || b.toString('ascii', 16, 20) !== 'JSON') return false
+    const offset = 20 + b.readUInt32LE(12)
+    if (offset + 8 >= b.length || offset + 8 + b.readUInt32LE(offset) !== b.length) return false
+    return JSON.parse(b.toString('utf8', 20, offset)).meshes.some(m => m.primitives.length > 0)
+  },
+  step: s => s.startsWith('ISO-10303-21;') && s.includes('FACETED_BREP(') && s.trimEnd().endsWith('END-ISO-10303-21;'),
+  urdf: s => s.includes('<robot') && s.includes('<link ') && s.includes('</robot>'),
+  mjcf: s => s.includes('<mujoco') && s.includes('<geom ') && s.includes('</mujoco>'),
   scad: (s) => s.includes('module ') && s.length > 300,
 }
 
@@ -30,9 +42,9 @@ const CONTROLS = [
   ['urdf', () => HEAD.urdf('<robot name="x">'), false],
   ['mjcf', () => HEAD.mjcf('<mujoco>'), false],
   ['scad', () => HEAD.scad('module'), false],
-  ['stl', () => HEAD.stl(Buffer.alloc(84 + 50)), true],
-  ['glb', () => HEAD.glb(Buffer.from('glTFxxxx')), true],
-  ['step', () => HEAD.step('ISO-10303-21;'), true],
+  ['stl', () => HEAD.stl(Buffer.alloc(84 + 50)), false],
+  ['glb', () => HEAD.glb(Buffer.from('glTFxxxx')), false],
+  ['step', () => HEAD.step('ISO-10303-21;'), false],
 ]
 let controlsFailed = 0
 for (const [name, fn, want] of CONTROLS) {

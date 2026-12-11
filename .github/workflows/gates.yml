@@ -34,20 +34,10 @@ jobs:
         # "describe it and get it" is the first promise: a sentence that lands on
         # the wrong builder is the product failing at step one.
         run: node tests/brief.mjs
-      - name: every preset exports every format (when the gate exists)
-        # one machine exporting says nothing about the other twelve: a board that
-        # emits an empty STL or a drone with no URDF is a hole nobody sees
-        run: |
-          if [ -f tests/presets-export.mjs ]; then
-            node tests/presets-export.mjs
-          fi
-      - name: every preset builds (when the gate exists)
-        # the width of the product is its preset list. Exercising the two I am
-        # working on says nothing about the other eleven.
-        run: |
-          if [ -f tests/presets-build.mjs ]; then
-            node tests/presets-build.mjs
-          fi
+      - name: every preset exports every format
+        run: node tests/presets-export.mjs
+      - name: every preset builds
+        run: node tests/presets-build.mjs
       - name: OpenSCAD export really renders (when the gate exists)
         # openscad-wasm is a 30MB wasm build; only fetched when the gate is present
         run: |
@@ -58,15 +48,7 @@ jobs:
             echo "skip scad-render — not on this branch yet"
           fi
       - name: bundle matches sources
-        # Not a failure yet: the generated bundles drift whenever someone
-        # commits src/ without rebuilding, and that is worth seeing in the log
-        # before it is worth blocking on.
-        continue-on-error: true
-        run: |
-          if ! git diff --quiet -- web/plugin.js desktop/plugin.js; then
-            echo "::warning::web/plugin.js or desktop/plugin.js is stale - run node build.mjs and commit the result"
-            git diff --stat -- web/plugin.js desktop/plugin.js
-          fi
+        run: git diff --exit-code -- web/plugin.js desktop/plugin.js
 
   ui:
     name: browser gates
@@ -77,7 +59,7 @@ jobs:
         with:
           node-version: '22'
       - name: install playwright, esbuild and react
-        run: npm i --no-save --no-package-lock playwright esbuild react react-dom
+        run: npm ci
       - name: install chromium
         run: npx playwright install --with-deps chromium
       - name: put chrome where the tests look for it
@@ -92,6 +74,12 @@ jobs:
           fi
           sudo ln -sf "$CHROME" /usr/bin/google-chrome
           /usr/bin/google-chrome --version
+      - name: build and test the standalone studio
+        run: npm run build && npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RigForge-Studio
+          path: dist/
       - name: build and serve the preview
         run: |
           node build.mjs
@@ -106,14 +94,9 @@ jobs:
       - name: every export downloads
         run: node tests/export-sweep.mjs
       - name: every preset draws a machine
-        # the engine suite proves the numbers; this proves a machine reaches the
-        # viewport. Measured as the share of the viewport that changes when the
-        # brief is seeded, because variance alone cannot tell a machine from the
-        # floor grid it sits on.
-        run: |
-          if [ -f tests/presets-render.mjs ]; then
-            PORT=18734 node tests/presets-render.mjs
-          fi
+        run: PORT=18734 node tests/presets-render.mjs
+      - name: recover from graphics failures
+        run: node tests/viewport-recovery.mjs
       - name: bundle loads in the host
         run: node tests/bundle-load.mjs
       - name: gates that arrive with their own PR

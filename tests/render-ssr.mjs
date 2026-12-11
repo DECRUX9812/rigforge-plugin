@@ -81,7 +81,10 @@ check('quad has 12 servos', quad.design.parts.find((p) => p.key === quad.design.
 check('quad firmware has gait', quad.design.firmware.includes('quadGait'))
 
 const full = mod.composeDesign({ ...mod.DEFAULT_BRIEF, archetype: 'robot', payloadKg: 1, reachMm: 450, wheelMm: 130 })
-check('full robot has drive + arm', full.design.parts.some((p) => p.key === 'jgb37') && full.design.actuators.length === 6)
+check('full robot has drive + arm', full.design.parts.some((p) => p.key === 'jgb37') &&
+  full.design.actuators.length === 7 &&
+  full.design.joints.every(j => full.design.actuators.some(a => a.label === j.label)) &&
+  full.design.actuators.some(a => a.label === 'Gripper'))
 check('full robot stability computed', typeof full.design.metrics.comOffsetMm === 'number' && full.design.metrics.supportHalfMm > 0)
 check('full robot firmware arbitrates', full.design.firmware.includes('arm locked while driving'))
 check('full robot pin map feeds firmware', full.design.firmware.includes(`PWM_L = ${full.analysis.pins.rows.find((r) => r.signal === 'M1 PWM').pin}`))

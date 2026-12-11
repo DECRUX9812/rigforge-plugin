@@ -26,9 +26,10 @@ function sceneMachine(spec, material) {
   const arch = preset ? preset.brief.archetype : spec.archetype || spec.preset
   // composeDesign falls through to the arm builder for unknown archetypes —
   // a scene slot must name a real machine or be refused, not silently arm.
-  const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom']
+  const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom', 'drone']
   if (!arch || arch === 'scene' || !BUILDABLE.includes(arch)) return null
-  const brief = { ...(preset ? preset.brief : { archetype: arch }), ...spec }
+  if (spec.archetype && spec.archetype !== arch) return null
+  const brief = { ...(preset ? preset.brief : {}), ...spec, archetype: arch }
   delete brief.scene
   delete brief.preset
   // Material is a scene-level decision — print packing and cost assume one

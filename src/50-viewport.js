@@ -450,6 +450,7 @@ function meshData(mesh) {
       let ay = 0
       let az = 0
       for (const j of list) {
+        if (mesh[j].node !== mesh[i].node || mesh[j].mat !== mesh[i].mat) continue
         const ox = faceN[j * 3]
         const oy = faceN[j * 3 + 1]
         const oz = faceN[j * 3 + 2]
@@ -1005,18 +1006,31 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
   const ref = useRef(null)
   const glRef = useRef(null)
   const paintRef = useRef(null)
-  const fallback = useRef(false)
+  const [software, setSoftware] = useState(false)
+  const [picked, setPicked] = useState(null)
+  const bounds = useMemo(() => mesh.length ? boundsOfMesh(mesh) : null, [mesh])
+  // Context type is fixed by the first successful getContext. A fresh DOM
+  // canvas is required even if WebGL failed halfway through initialization.
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv || software) return undefined
+    const lost = (event) => {
+      event.preventDefault()
+      globalThis.__rfGL = 'WebGL context lost'
+      setSoftware(true)
+    }
+    cv.addEventListener('webglcontextlost', lost)
+    return () => {
+      cv.removeEventListener('webglcontextlost', lost)
+      glRef.current?.dispose()
+      glRef.current = null
+    }
+  }, [software])
   const target = useMemo(() => {
     if (focus) return focus
-    if (!mesh.length) return [0, 0, 120]
-    const min = [Infinity, Infinity, Infinity]
-    const max = [-Infinity, -Infinity, -Infinity]
-    for (const t of mesh) for (const p of t.pts) for (let i = 0; i < 3; i += 1) {
-      if (p[i] < min[i]) min[i] = p[i]
-      if (p[i] > max[i]) max[i] = p[i]
-    }
-    return [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]
-  }, [mesh, focus])
+    if (!bounds) return [0, 0, 120]
+    return bounds.min.map((v, i) => (v + bounds.max[i]) / 2)
+  }, [bounds, focus])
 
   useEffect(() => {
     const cv = ref.current
@@ -1028,7 +1042,8 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
     // canvas path stays as the fallback for a context the plugin cannot get.
     const paint = () => {
       raf = 0
-      if (!fallback.current) {
+      if (software) return drawScene(cv, mesh, cam, target, opts)
+      try {
         if (!glRef.current) glRef.current = createGLRenderer(cv)
         const r = glRef.current
         if (r && r.ok) {
@@ -1041,36 +1056,24 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
           }
           const data = mesh.length ? meshData(mesh) : null
           const tints = data && opts.colour !== false ? data.tints : null
-          // filament tints are 0-255 sRGB; mixing them into a linear albedo has
-          // to happen in linear light or every printed part turns flat grey
+          // FILAMENT and MAT both store linear RGB.
           globalThis.__rfTints = tints ? tints.size : -1
+          const selected = picked?.node
           const matOf = (t) => {
-            const m = MAT[t.mat] || MAT.shell
-            if (picked && picked.node && t.node === picked.node) {
-              return {
-                alb: [Math.min(1, m.alb[0] * 1.25 + 0.10), Math.min(1, m.alb[1] * 1.2 + 0.08), Math.min(1, m.alb[2] * 1.15 + 0.06)],
-                rough: m.rough, metal: m.metal, glow: 0.16, printed: true,
-              }
-            }
-            const tint = tints && t.mat === 'shell' ? tints.get(t.node) : null
-            if (!tint) return m
-            const k = 0.82
-            const tl = tint.map((c) => srgbToLin(c))
-            return {
-              alb: [
-                m.alb[0] * (1 - k) + tl[0] * k,
-                m.alb[1] * (1 - k) + tl[1] * k,
-                m.alb[2] * (1 - k) + tl[2] * k,
-              ],
-              rough: m.rough, metal: m.metal, glow: m.glow, spec: m.spec, shine: m.shine, printed: true,
-            }
+            const m = materialFor(t, tints?.get(t.node))
+            if (!selected || t.node !== selected) return m
+            return { ...m, alb: m.alb.map(c => Math.min(1, c * 1.2 + 0.08)), glow: 0.16 }
           }
-          r.draw(mesh, cam, opts, matOf, boundsOfMesh(mesh), overlay)
+          r.draw(mesh, cam, opts, matOf, bounds, overlay, selected)
           return
         }
-        fallback.current = true
+        setSoftware(true)
+        return
+      } catch (error) {
+        globalThis.__rfGL = error.message
+        setSoftware(true)
+        return
       }
-      drawScene(cv, mesh, cam, target, opts)
     }
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(paint)
@@ -1098,14 +1101,14 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       ro.disconnect()
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [mesh, cam, target, opts])
+  }, [mesh, cam, target, opts, software, picked, overlay, bounds])
 
   // Occlusion is baked on idle, ~350 ms after the last change: the ray cast costs
   // a few hundred milliseconds on a real mesh, and dragging a joint has to stay
   // at frame rate. Until it lands the view is simply unoccluded.
   useEffect(() => {
     const cv = ref.current
-    if (!cv || !mesh.length) return undefined
+    if (software || !cv || !mesh.length) return undefined
     let cancelled = false
     const run = () => {
       if (cancelled) return
@@ -1127,10 +1130,9 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       cancelled = true
       clearTimeout(timer)
     }
-  }, [mesh])
+  }, [mesh, software])
 
   const drag = useRef(null)
-  const [picked, setPicked] = useState(null)
 
   // the drag state carries which kind of drag it is: an orbit of the camera, or
   // a part being carried. A part under the pointer before the button went down
@@ -1258,6 +1260,7 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
 
   return h('div', { style: S.viewWrap },
     h('canvas', {
+      key: software ? 'software' : 'gpu',
       ref,
       // A canvas is a picture of a machine, not a widget: give it a name and a
       // description so a screen reader announces it instead of skipping it, and

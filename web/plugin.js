@@ -30,7 +30,16 @@ import { jsx } from 'react/jsx-runtime'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const ROUTE = '/rigforge'
+
 const G = 9.80665
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+
+function slug(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'build'
+}
 
 // ── the parts engine ────────────────────────────────────────────────────────
 // A real, small catalogue. Every entry carries the numbers the sizing maths
@@ -1243,6 +1252,15 @@ function servoBody(d, prefix, pos, axis, partKey, joint, hornJoint, opts) {
   rbox(d, `${prefix}-case`, sizeFor(L), at(-(caseH / 2 + 4)), 2.2, 'servo', o)
   box(d, `${prefix}-ear-a`, earSize, at(-3), 'servo', o)
   box(d, `${prefix}-ear-b`, earSize, at(-(caseH + 5)), 'servo', o)
+  // Rear cover and recessed fastener heads on the mounting flange.
+  const along = a === 'x' ? 1 : 0
+  const across = a === 'z' ? 1 : 2
+  for (const side of [-1, 1]) for (const edge of [-1, 1]) {
+    const head = at(-(caseH + 6.9))
+    head[along] += side * (L / 2 - 3)
+    head[across] += edge * (W / 2 - 3)
+    cyl(d, `${prefix}-cap-${side}-${edge}`, 1.55, 1.2, head, a, 'steel', { ...o, segs: 6 })
+  }
   cyl(d, `${prefix}-spline`, 3, 4, at(1), a, 'steel', ho)
   cyl(d, `${prefix}-horn`, 11, 2.5, at(4), a, 'accent', ho)
 }
@@ -1271,6 +1289,12 @@ function beltStageY(d, o) {
   // motor side: pinion on the servo shaft — yaws with the base, never pitches
   gear(d, `${prefix}-belt-pinion`, gm, pin, 8, [px, by, pzD], 'y', 'metal', { joint: servoJoint })
   servoBody(d, `${prefix}-servo`, [px, by - 6, pzD], 'y', servoKey, servoJoint, servoJoint)
+
+  // The drive and output bearings share a backing plate. Keep the carrier
+  // on the upstream link when the driven gear turns.
+  rbox(d, `${prefix}-carrier`, [28, 4, CD + 21], [px, by + 7, pz - CD/2], 1.8, 'steel', { joint: servoJoint })
+  ring(d, `${prefix}-pulley-face`, RoN * .79, RoN * .64, 1.6, [px, by - 4.8, pz], 'y', 'steel', { joint: outJoint })
+  cyl(d, `${prefix}-shaft-end`, 4.5, 2, [px, by - 7, pz], 'y', 'steel', { joint: outJoint, segs: 6 })
 
   // belt runs: external tangents between the two belt-path circles
   const dr = RoN - RoD
@@ -1496,7 +1520,7 @@ function buildArm(brief) {
 
   joint(d, 'shoulder', 'Shoulder pitch', 'y', [0, 0, baseH], -85, 85, undefined, 30)
 
-  box(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 'shell', { joint: 'shoulder', print: true })
+  rbox(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 2, 'shell', { joint: 'shoulder', print: true })
   for (const sy of [-1, 1]) {
     box(d, `upper-rib-${sy}`, [L1 * 0.86, 4, ARM_SEG.h * 0.42], [L1 / 2, sy * (ARM_SEG.w / 2 + 2), baseH + 2], 'accent', { joint: 'shoulder', print: true })
   }
@@ -1511,7 +1535,7 @@ function buildArm(brief) {
 
   joint(d, 'elbow', 'Elbow pitch', 'y', [L1, 0, baseH], -140, 140, undefined, -55)
 
-  box(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 'shell', { joint: 'elbow', print: true })
+  rbox(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 2, 'shell', { joint: 'elbow', print: true })
   for (const sy of [-1, 1]) {
     box(d, `fore-rib-${sy}`, [L2 * 0.84, 4, (ARM_SEG.h - 4) * 0.4], [L1 + L2 / 2, sy * (ARM_SEG.w / 2 - 1), baseH + 1], 'accent', { joint: 'elbow', print: true })
   }
@@ -1919,13 +1943,13 @@ function buildDrone(brief) {
     // Rotors spin opposite their diagonal partner — that is how a quad yaws, and
     // getting it wrong is why a first build flips on arm.
     const dir = i === 0 || i === 3 ? 1 : -1
-    cyl(d, `${nameOf(i)}-hub`, 5, 5, [mx, my, zArm + 36], 'z', 'accent', { rotor: { dir } })
+    cyl(d, `${nameOf(i)}-hub`, 5, 5, [mx, my, zArm + 36], 'z', 'accent', { rotor: { dir, centre: [mx, my, zArm + 36] } })
     for (let b = 0; b < 3; b += 1) {
       const ba = (b * 2 * Math.PI) / 3
       // a blade: length from the hub, thin, pitched a few degrees out of flat
       box(d, `${nameOf(i)}-blade-${b}`, [propMm * 0.46, 11, 1.6],
         [mx + Math.cos(ba) * propMm * 0.24, my + Math.sin(ba) * propMm * 0.24, zArm + 37],
-        'rubber', { rot: [0.18, 0, ba], rotor: { dir } })
+        'rubber', { rot: [0.18, 0, ba], rotor: { dir, centre: [mx, my, zArm + 36] } })
     }
     // leg: the frame has to stand on something
     cyl(d, `leg-${i}`, 4.5, 22, [cx * (core / 2 - 6), sy * (core / 2 - 6), -8], 'z', 'shell', { print: true })
@@ -3212,6 +3236,9 @@ function buildCustom(brief) {
   const specJoints = typeof brief.joints === 'string' ? (() => { try { return JSON.parse(brief.joints) } catch { return null } })() : brief.joints
   const nodes = Array.isArray(specNodes) ? specNodes.slice(0, 64) : []
   const jspec = Array.isArray(specJoints) ? specJoints.slice(0, 16) : []
+  if (specNodes?.length > 64 || specJoints?.length > 16) {
+    d.checks.push({ level: 'fail', msg: 'Custom design exceeds 64 nodes or 16 joints. Preview shows only the first 64 nodes and 16 joints.' })
+  }
   const warns = []
   const warn = (m) => { warns.push(m); if (warns.length <= 12) d.checks.push({ level: 'warn', msg: m }) }
 
@@ -3252,12 +3279,47 @@ function buildCustom(brief) {
     if (j.parent && !jids.has(j.parent)) { warn(`joint '${j.id}': parent '${j.parent}' does not exist — treated as base-mounted`); j.parent = null }
   }
 
+  // Resolve parent cycles before downstream kinematics walks the chain.
+  const byId = new Map(d.joints.map(j => [j.id, j]))
+  for (const joint of d.joints) {
+    const path = new Set()
+    let j = joint
+    while (j && j.parent) {
+      path.add(j.id)
+      if (path.has(j.parent)) {
+        d.checks.push({ level: 'fail', msg: `Joint cycle at '${j.id}' → '${j.parent}'. Preview disconnects this parent. Fix the chain before building.` })
+        j.parent = null
+        break
+      }
+      j = byId.get(j.parent)
+    }
+  }
+
   // ── nodes ────────────────────────────────────────────────────────────────
+  // Bound user-controlled loops before any profile checks, tessellation or
+  // export. Lathe cost grows with BOTH profile length and radial subdivision.
+  let remaining = 100000
   const nodeIds = new Set()
   nodes.forEach((raw, i) => {
     if (!raw || typeof raw !== 'object') return warn(`node ${i + 1}: not an object — skipped`)
+    const kind = specKind(raw)
+    const fail = reason => d.checks.push({ level: 'fail', msg: `Node ${i + 1} skipped — ${reason}.` })
+    const profile = raw.profile || raw.points || raw.outline
+    const points = Array.isArray(profile) ? profile.length : 0
+    if ((kind === 'lathe' || kind === 'prism') && points > 1024) return fail('profile exceeds 1024 points')
+    const segs = raw.segs == null ? CYL_SEGS : Number(raw.segs)
+    if (['cyl', 'cone', 'lathe'].includes(kind) && (!Number.isInteger(segs) || segs < 3 || segs > 1024))
+      return fail('use an integer segment count from 3 to 1024')
+    const teeth = Number(kind === 'gear' ? raw.z ?? raw.teeth : raw.teeth)
+    if ((kind === 'gear' || kind === 'rack') && teeth > 512) return fail('tooth count exceeds 512')
+    if (kind === 'bend' && !(Math.abs(Number(raw.arc ?? raw.deg ?? 90)) <= 360)) return fail('bend exceeds one turn')
+    const cost = kind === 'lathe' ? points * segs * 2 : kind === 'prism' ? points * 4
+      : kind === 'gear' ? 68 * Math.round(teeth) : kind === 'rack' ? 12 + 12 * Math.round(teeth)
+      : kind === 'cyl' || kind === 'cone' ? 4 * segs : 0
+    if (cost > remaining) return fail('custom tessellation budget exceeded. Reduce segments, profile points or teeth')
     const before = d.nodes.length
     specEmit(d, raw, i, warn)
+    if (d.nodes.length > before) remaining -= cost
     const last = d.nodes[d.nodes.length - 1]
     if (d.nodes.length > before && last && nodeIds.has(last.id)) warn(`node '${last.id}': duplicate id — exports name products by id`)
     if (d.nodes.length > before && last) nodeIds.add(last.id)
@@ -3687,9 +3749,10 @@ function sceneMachine(spec, material) {
   const arch = preset ? preset.brief.archetype : spec.archetype || spec.preset
   // composeDesign falls through to the arm builder for unknown archetypes —
   // a scene slot must name a real machine or be refused, not silently arm.
-  const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom']
+  const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom', 'drone']
   if (!arch || arch === 'scene' || !BUILDABLE.includes(arch)) return null
-  const brief = { ...(preset ? preset.brief : { archetype: arch }), ...spec }
+  if (spec.archetype && spec.archetype !== arch) return null
+  const brief = { ...(preset ? preset.brief : {}), ...spec, archetype: arch }
   delete brief.scene
   delete brief.preset
   // Material is a scene-level decision — print packing and cost assume one
@@ -4848,18 +4911,15 @@ function analyze(design) {
   }
   if (overhang.brim && overhang.brim.length) {
     const names = overhang.brim.slice(0, 3).map((p) => `${prettyPart(p.id)} (${Math.round(p.contact * 100)}%)`).join(', ')
-    // A warning you cannot act on is a fact, not advice. Applying the fix sets
-    // brief.brim, which travels into the print pack and the spec — so the ack
-    // here is a claim about a real artefact, not a dismissed banner.
     if (design.brief && design.brief.brim) {
       checks.push({
-        level: 'ok',
-        msg: `Brim enabled in the print pack for ${overhang.brim.length} part(s) — ${names}. The 3MF and the spec sheet both carry the setting.`,
+        level: 'warn',
+        msg: `Brim requested for ${names}. Enable it in your slicer before printing. The 3MF contains geometry only.`,
       })
     } else {
       checks.push({
         level: 'warn',
-        fix: { id: 'brim', label: 'Add a brim', patch: { brim: true } },
+        fix: { id: 'brim', label: 'Request a brim', patch: { brim: true } },
         msg: `${overhang.brim.length} part(s) touch the bed on under 30% of their footprint — ${names}. Give the slicer a brim or raft, or the first layer can lift mid-print.`,
       })
     }
@@ -6105,7 +6165,9 @@ function gearOutline(T, pitchR, rootR, tipR) {
     return aPitch + invA - inv(Math.acos(Math.min(1, rb / r)))
   }
   const flankBot = Math.max(rootR, rb)
-  const thRoot = halfThick(flankBot)
+  // The radial root-to-base connection used to lie on a cap fan ray.
+  // Give the root a small relief so those cap triangles have positive area.
+  const thRoot = halfThick(flankBot) + (rootR < flankBot - 1e-6 ? 0.025 * aPitch : 0)
   const space = Math.PI / T
   if (space - thRoot < space * 0.08) {
     // tooth gap nearly closed — trapezoid fallback
@@ -6355,7 +6417,7 @@ function buildMesh(design, explode, spin) {
       const a = phase * dir
       const c = Math.cos(a)
       const sn = Math.sin(a)
-      const o = node.pos || [0, 0, 0]
+      const o = node.rotor.centre || node.pos || [0, 0, 0]
       add = add.map((t) => ({
         ...t,
         pts: t.pts.map((p) => {
@@ -7917,7 +7979,9 @@ function benchTorqueMargins(design, mat, extra) {
       const tx = -r[1] * mg, ty = r[0] * mg
       tauNm += Math.abs(tx * ax[0] + ty * ax[1]) / 1000
     }
-    const need = tauNm // N·m
+    // A straight leg can be unloaded at rest. Include its builder's gait
+    // requirement so that a zero lever arm cannot imply unlimited capacity.
+    const need = design.archetype === 'quadruped' ? Math.max(tauNm, act.need || 0) : tauNm
     const stall = act.effective || 0
     out.push({ joint: j.id, label: j.label, needNm: need, stallNm: stall, margin: stall > 0 ? stall / Math.max(need, 1e-6) : 0 })
   }
@@ -7960,7 +8024,7 @@ function benchReport(design, analysis, opts = {}) {
     const tipNm = (massG / 1000) * 9.81 * (overhangMm / 1000 + 0.05)
     const ok = clamps >= 2 && holdingNm > tipNm * 2
     status(ok, ok, 'Base stability (bolted)', clamps
-      ? `${clamps}× M6 clamps hold ${Math.round(holdingNm)} N·m against a ${tipNm.toFixed(1)} N·m overturning moment; CoM sits ${Math.round(overhangMm)}mm past the plate, which is normal for a fixed-base arm at rest.`
+      ? `${clamps}× M6 clamps, assumed capacity ${Math.round(holdingNm)} N·m against a ${tipNm.toFixed(1)} N·m overturning moment; CoM sits ${Math.round(overhangMm)}mm past the plate. Verify the mounting capacity before use.`
       : `CoM sits ${Math.round(overhangMm)}mm outside the base plate and nothing holds it down — clamp or bolt the base, or the arm lifts off the bench at full extension.`)
   } else {
     status(flatMm > 15, flatMm > 0, 'Stability (flat)', `${Math.round(flatMm)}mm CoM margin inside the ${hull.length}-point support polygon · ${Math.round(massG)}g`)
@@ -10458,7 +10522,7 @@ const ARCH_TERMS = [
     /board with (a|an|the)?\s*(screen|sensor|chip|relay)/,
   ]],
   ['iot', [
-    /\biot\b/, /sensor node/, /thermostat|weather station/, /plant|soil|moisture/,
+    /\biot\b/, /sensor node/, /thermostat|weather station/, /plant|moisture/,
     /logger|beacon|tracker/, /\btag\b/, /door sensor|air quality/,
   ]],
   ['humanoid', [ /humanoid/, /biped|two.?leg/, /android|mannequin/ ]],
@@ -11866,6 +11930,7 @@ function meshData(mesh) {
       let ay = 0
       let az = 0
       for (const j of list) {
+        if (mesh[j].node !== mesh[i].node || mesh[j].mat !== mesh[i].mat) continue
         const ox = faceN[j * 3]
         const oy = faceN[j * 3 + 1]
         const oz = faceN[j * 3 + 2]
@@ -12421,18 +12486,31 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
   const ref = useRef(null)
   const glRef = useRef(null)
   const paintRef = useRef(null)
-  const fallback = useRef(false)
+  const [software, setSoftware] = useState(false)
+  const [picked, setPicked] = useState(null)
+  const bounds = useMemo(() => mesh.length ? boundsOfMesh(mesh) : null, [mesh])
+  // Context type is fixed by the first successful getContext. A fresh DOM
+  // canvas is required even if WebGL failed halfway through initialization.
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv || software) return undefined
+    const lost = (event) => {
+      event.preventDefault()
+      globalThis.__rfGL = 'WebGL context lost'
+      setSoftware(true)
+    }
+    cv.addEventListener('webglcontextlost', lost)
+    return () => {
+      cv.removeEventListener('webglcontextlost', lost)
+      glRef.current?.dispose()
+      glRef.current = null
+    }
+  }, [software])
   const target = useMemo(() => {
     if (focus) return focus
-    if (!mesh.length) return [0, 0, 120]
-    const min = [Infinity, Infinity, Infinity]
-    const max = [-Infinity, -Infinity, -Infinity]
-    for (const t of mesh) for (const p of t.pts) for (let i = 0; i < 3; i += 1) {
-      if (p[i] < min[i]) min[i] = p[i]
-      if (p[i] > max[i]) max[i] = p[i]
-    }
-    return [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]
-  }, [mesh, focus])
+    if (!bounds) return [0, 0, 120]
+    return bounds.min.map((v, i) => (v + bounds.max[i]) / 2)
+  }, [bounds, focus])
 
   useEffect(() => {
     const cv = ref.current
@@ -12444,7 +12522,8 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
     // canvas path stays as the fallback for a context the plugin cannot get.
     const paint = () => {
       raf = 0
-      if (!fallback.current) {
+      if (software) return drawScene(cv, mesh, cam, target, opts)
+      try {
         if (!glRef.current) glRef.current = createGLRenderer(cv)
         const r = glRef.current
         if (r && r.ok) {
@@ -12457,36 +12536,24 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
           }
           const data = mesh.length ? meshData(mesh) : null
           const tints = data && opts.colour !== false ? data.tints : null
-          // filament tints are 0-255 sRGB; mixing them into a linear albedo has
-          // to happen in linear light or every printed part turns flat grey
+          // FILAMENT and MAT both store linear RGB.
           globalThis.__rfTints = tints ? tints.size : -1
+          const selected = picked?.node
           const matOf = (t) => {
-            const m = MAT[t.mat] || MAT.shell
-            if (picked && picked.node && t.node === picked.node) {
-              return {
-                alb: [Math.min(1, m.alb[0] * 1.25 + 0.10), Math.min(1, m.alb[1] * 1.2 + 0.08), Math.min(1, m.alb[2] * 1.15 + 0.06)],
-                rough: m.rough, metal: m.metal, glow: 0.16, printed: true,
-              }
-            }
-            const tint = tints && t.mat === 'shell' ? tints.get(t.node) : null
-            if (!tint) return m
-            const k = 0.82
-            const tl = tint.map((c) => srgbToLin(c))
-            return {
-              alb: [
-                m.alb[0] * (1 - k) + tl[0] * k,
-                m.alb[1] * (1 - k) + tl[1] * k,
-                m.alb[2] * (1 - k) + tl[2] * k,
-              ],
-              rough: m.rough, metal: m.metal, glow: m.glow, spec: m.spec, shine: m.shine, printed: true,
-            }
+            const m = materialFor(t, tints?.get(t.node))
+            if (!selected || t.node !== selected) return m
+            return { ...m, alb: m.alb.map(c => Math.min(1, c * 1.2 + 0.08)), glow: 0.16 }
           }
-          r.draw(mesh, cam, opts, matOf, boundsOfMesh(mesh), overlay)
+          r.draw(mesh, cam, opts, matOf, bounds, overlay, selected)
           return
         }
-        fallback.current = true
+        setSoftware(true)
+        return
+      } catch (error) {
+        globalThis.__rfGL = error.message
+        setSoftware(true)
+        return
       }
-      drawScene(cv, mesh, cam, target, opts)
     }
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(paint)
@@ -12514,14 +12581,14 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       ro.disconnect()
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [mesh, cam, target, opts])
+  }, [mesh, cam, target, opts, software, picked, overlay, bounds])
 
   // Occlusion is baked on idle, ~350 ms after the last change: the ray cast costs
   // a few hundred milliseconds on a real mesh, and dragging a joint has to stay
   // at frame rate. Until it lands the view is simply unoccluded.
   useEffect(() => {
     const cv = ref.current
-    if (!cv || !mesh.length) return undefined
+    if (software || !cv || !mesh.length) return undefined
     let cancelled = false
     const run = () => {
       if (cancelled) return
@@ -12543,10 +12610,9 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       cancelled = true
       clearTimeout(timer)
     }
-  }, [mesh])
+  }, [mesh, software])
 
   const drag = useRef(null)
-  const [picked, setPicked] = useState(null)
 
   // the drag state carries which kind of drag it is: an orbit of the camera, or
   // a part being carried. A part under the pointer before the button went down
@@ -12674,6 +12740,7 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
 
   return h('div', { style: S.viewWrap },
     h('canvas', {
+      key: software ? 'software' : 'gpu',
       ref,
       // A canvas is a picture of a machine, not a widget: give it a name and a
       // description so a screen reader announces it instead of skipping it, and
@@ -12751,9 +12818,8 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
 // of that is available in the browser itself, so this file talks to WebGL2
 // directly — no three.js, which a plugin is not allowed to import anyway.
 //
-// What it draws: the same triangles the STL exporter writes, flat-shaded (a
-// machined part has facets; smoothing them is what made it look like clay),
-// lit by a three-point rig plus a hemisphere, with a cast shadow on a studio
+// The same triangles as the STL, with crease-aware normals shared with
+// the CPU renderer, a three-point rig and shadows on the studio
 // floor. If the context cannot be created the caller keeps the 2D renderer.
 
 const GL_VS = `#version 300 es
@@ -12894,6 +12960,8 @@ float spec(vec3 n, vec3 l, vec3 v, float rough) {
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(uEye - vWorld);
+  // Imported parts can have opposite winding within a single assembly.
+  if (dot(n, v) < 0.0) n = -n;
   vec3 albedo = vMat.rgb;
   float rough = clamp(vSurf.x, 0.06, 1.0);
 
@@ -12973,7 +13041,7 @@ void main() {
   // puts a real edge highlight on a silhouette.
   vec3 envLin = pow(max(env, vec3(0.0)), vec3(2.2)) * 6.0;
   float fresnelEnv = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  vec3 reflection = envLin * mix(fresnelEnv, 1.0, metal) * (1.0 - rough * 0.55);
+  vec3 reflection = envLin * mix(vec3(fresnelEnv), albedo, metal) * (1.0 - rough * 0.55);
 
   // Bounce: the floor throws light back up at everything, tinted by what the
   // machine is made of. Without it the underside of every part is dead black and
@@ -12986,6 +13054,7 @@ void main() {
   // is per-vertex, done once per build on the CPU, and cached by mesh identity.
   // It damps the diffuse/ambient terms only — reflections and the key stay crisp.
   float occ = mix(1.0, clamp(vAO, 0.0, 1.0), 0.8);
+  specular *= mix(vec3(1.0), albedo, metal);
   vec3 color = diffuse * (0.42 + 0.58 * occ) + ambient * occ + specular + reflection + bounce + albedo * glow;
   color = aces(color * 1.0);
   fragColor = vec4(toSRGB(color), 1.0);
@@ -13199,11 +13268,19 @@ function compile(gl, type, src) {
 
 function program(gl, vs, fs) {
   const p = gl.createProgram()
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs))
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs))
-  gl.linkProgram(p)
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
-  return p
+  try {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = compile(gl, type, source)
+      gl.attachShader(p, shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(p)
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
+    return p
+  } catch (error) {
+    gl.deleteProgram(p)
+    throw error
+  }
 }
 
 const M4 = {
@@ -13276,11 +13353,6 @@ M4.inverse = (m) => {
   return o
 }
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-
 /** Linear colour for a material, mirroring the 2D table but as floats. */
 /** FILAMENT tints are 0-255 sRGB; MAT albedo is already linear. */
 function toLin(rgb) {
@@ -13298,7 +13370,7 @@ function matParams(m) {
     rough: m.rough != null ? m.rough : 0.5,
     metal: m.metal || 0,
     glow: m.glow || 0,
-    printed: m.printed != null ? m.printed : (m.metal || 0) < 0.5,
+    printed: m.printed === true,
   }
 }
 
@@ -13321,6 +13393,7 @@ function createGLRenderer(canvas) {
     depthProg = program(gl, DEPTH_VS, DEPTH_FS)
     lineProg = program(gl, LINE_VS, LINE_FS)
   } catch (e) {
+    for (const prog of [meshProg, floorProg, depthProg, lineProg]) if (prog) gl.deleteProgram(prog)
     globalThis.__rfGL = e.message
     return { ok: false, draw() {}, dispose() {}, error: e.message }
   }
@@ -13331,10 +13404,8 @@ function createGLRenderer(canvas) {
 
   const vao = gl.createVertexArray()
   const vbo = gl.createBuffer()
-  const ibo = gl.createBuffer()
   const floorVao = gl.createVertexArray()
   const floorVbo = gl.createBuffer()
-  const floorIbo = gl.createBuffer()
   const lineVao = gl.createVertexArray()
   const lineVbo = gl.createBuffer()
 
@@ -13359,10 +13430,10 @@ function createGLRenderer(canvas) {
   let aoMesh = null
   let aoData = null
   let lastFrame = null
-  let baseDist = 0
   let uniqueAlbedos = 0
-  let floorReady = false
-  let lastKey = ''
+  let floorExtent = 0
+  let uploaded = null
+  let uploads = 0
 
   function buildFloor(extent) {
     const v = new Float32Array([
@@ -13374,10 +13445,10 @@ function createGLRenderer(canvas) {
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
-    floorReady = true
+    floorExtent = extent
   }
 
-  function uploadMesh(mesh, matOf, centre) {
+  function uploadMesh(mesh, matOf) {
     // occlusion arrives asynchronously: the bake is ~0.4 s on a real mesh, so it
     // runs on idle after the user stops dragging, and the frame simply draws
     // unoccluded until it lands
@@ -13390,37 +13461,22 @@ function createGLRenderer(canvas) {
     const tri = mesh.length
     const stride = 3 + 3 + 4 + 3 + 1
     const data = new Float32Array(tri * 3 * stride)
-    // Which way do the faces point? Meshes arrive from several generators, so
-    // the winding is not guaranteed; measure it against the model centre once
-    // and flip the whole set if it is consistently inward, rather than guessing
-    // per face.
-    let sign = 0
-    const normals = new Array(tri)
-    for (let i = 0; i < tri; i += 1) {
-      const [a, b, c] = mesh[i].pts
-      const n = norm(cross(sub(b, a), sub(c, a)))
-      normals[i] = n
-      const cen = [(a[0] + b[0] + c[0]) / 3 - centre[0], (a[1] + b[1] + c[1]) / 3 - centre[1], (a[2] + b[2] + c[2]) / 3 - centre[2]]
-      sign += dot(n, cen) >= 0 ? 1 : -1
-    }
-    const flip = sign < 0 ? -1 : 1
-
+    const normals = meshData(mesh).cornerN
     const seen = new Set()
     let o = 0
     for (let i = 0; i < tri; i += 1) {
       const t = mesh[i]
       const [a, b, c] = t.pts
-      const raw = normals[i]
-      const n = [raw[0] * flip, raw[1] * flip, raw[2] * flip]
       const m = matParams(matOf(t))
       seen.add(m.alb.map((c) => c.toFixed(2)).join(','))
       const corners = [a, b, c]
       for (let cornerIndex = 0; cornerIndex < 3; cornerIndex += 1) {
         const p = corners[cornerIndex]
         data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]
-        data[o++] = n[0]; data[o++] = n[1]; data[o++] = n[2]
+        const j = i * 9 + cornerIndex * 3
+        data[o++] = normals[j]; data[o++] = normals[j + 1]; data[o++] = normals[j + 2]
         data[o++] = m.alb[0]; data[o++] = m.alb[1]; data[o++] = m.alb[2]; data[o++] = m.glow
-        data[o++] = m.rough; data[o++] = m.metal; data[o++] = m.printed ? 1 : 0
+        data[o++] = m.rough; data[o++] = m.metal; data[o++] = (m.printed || t.mat === 'shell') ? 1 : 0
         data[o++] = aoAttr ? aoAttr[i * 3 + cornerIndex] : 1
       }
     }
@@ -13439,7 +13495,7 @@ function createGLRenderer(canvas) {
 
   return {
     ok: true,
-    draw(mesh, cam, opts, matOf, bounds, overlay) {
+    draw(mesh, cam, opts, matOf, bounds, overlay, selected) {
       const w = canvas.width
       const h = canvas.height
       if (!w || !h || !mesh || !mesh.length) return
@@ -13470,74 +13526,33 @@ function createGLRenderer(canvas) {
         bounds.max[1] - bounds.min[1],
         bounds.max[2] - bounds.min[2],
       ) : size
-      // Frame the machine by its own bounds: a 1170mm gantry and a 90mm board
-      // must both fill the view, and nothing may be cropped off-screen. The
-      // wheel still works, because cam.dist scales the fitted distance.
-      const FOV = 0.60
-      const margin = 1.28
-      const fitH = (size * 0.5) / Math.tan(FOV / 2) * margin
+      // Solve the field-of-view constraints in camera coordinates. Fit the
+      // neutral pose once per view, then apply wheel/fly zoom independently.
+      const target = opts?.focus || [cx, cy, cz]
+      const { yaw, pitch } = cam
+      const back = [Math.cos(pitch) * Math.sin(yaw), Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch)]
+      const right = norm(cross([0, 0, 1], back))
+      const up = cross(back, right)
       const aspect = w / h
-      const fitW = fitH / Math.min(1, aspect)
-      const fit = Math.max(fitH, fitW)
-      // cam.dist is an absolute mm value that predates the GPU path; treat the
-      // first value seen as neutral and read later ones as a relative zoom, so
-      // the fitted framing is the default and the wheel still works.
-      if (!baseDist && cam.dist) baseDist = cam.dist
-      const zoom = (cam.dist && baseDist ? cam.dist / baseDist : 1)
-      let dist = fit * Math.max(0.5, Math.min(2.6, zoom))
-
-      // Bias the subject up and to the left so the title block in the bottom
-      // right never sits on top of the machine.
-      const target = (opts && opts.focus) || [cx, cy, cz + size * 0.02]
-      const yaw = cam.yaw
-      const pitch = cam.pitch
-      // Z-up, matching the studio's model space: height is z, so the orbit
-      // lifts along z and the floor is the XY plane
-      const eyeAt = (d) => [
-        target[0] + d * Math.cos(pitch) * Math.sin(yaw),
-        target[1] + d * Math.cos(pitch) * Math.cos(yaw),
-        target[2] + d * Math.sin(pitch),
-      ]
-      let eye = eyeAt(dist)
-      let proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-      let view = M4.lookAt(eye, target, [0, 0, 1])
-      let viewProj = M4.mul(proj, view)
-
-      // Fit by what actually projects on screen, not by a radius guess: project
-      // the eight bbox corners and pull the camera back until every one lands
-      // inside a safe rectangle that leaves room for the title block and the
-      // caption. Three passes is enough to converge, and it makes a 90mm board
-      // and a 2m gantry frame identically.
-      const SAFE_X = 0.74
-      const SAFE_TOP = 0.72
-      const SAFE_BOTTOM = 0.56
-      for (let pass = 0; pass < 4; pass += 1) {
-        let worst = 1
-        for (let corner = 0; corner < 8; corner += 1) {
-          const p = [
-            corner & 1 ? subj.max[0] : subj.min[0],
-            corner & 2 ? subj.max[1] : subj.min[1],
-            corner & 4 ? subj.max[2] : subj.min[2],
-          ]
-          const x = viewProj[0] * p[0] + viewProj[4] * p[1] + viewProj[8] * p[2] + viewProj[12]
-          const y = viewProj[1] * p[0] + viewProj[5] * p[1] + viewProj[9] * p[2] + viewProj[13]
-          const wv = viewProj[3] * p[0] + viewProj[7] * p[1] + viewProj[11] * p[2] + viewProj[15]
-          if (Math.abs(wv) < 1e-6) continue
-          const nx = x / wv
-          const ny = y / wv
-          worst = Math.max(
-            worst,
-            Math.abs(nx) / SAFE_X,
-            ny > 0 ? ny / SAFE_TOP : Math.abs(ny) / SAFE_BOTTOM,
-          )
-        }
-        if (worst <= 1.02) break
-        dist *= worst * 1.03
-        eye = eyeAt(dist)
-        proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-        view = M4.lookAt(eye, target, [0, 0, 1])
-        viewProj = M4.mul(proj, view)
+      const fov = 0.60
+      const slope = Math.tan(fov / 2)
+      let fit = 1
+      for (let i = 0; i < 8; i++) {
+        const p = target.map((v, k) => (i & (1 << k) ? subj.max : subj.min)[k] - v)
+        const y = dot(p, up)
+        const halfHeight = Math.max(Math.abs(dot(p, right)) / (aspect * 0.84), Math.abs(y) / (y > 0 ? 0.68 : 0.60))
+        fit = Math.max(fit, halfHeight / slope + (cam.ortho ? 0 : dot(p, back)))
       }
+      const zoom = opts?.fitDist ? cam.dist / opts.fitDist : 1
+      const dist = cam.ortho ? size * 2 : fit * zoom
+      const eye = target.map((v, i) => v + dist * back[i])
+      const halfH = fit * slope * zoom
+      const halfW = halfH * aspect
+      const far = dist * 8 + sceneSize * 6
+      const proj = cam.ortho
+        ? M4.ortho(-halfW, halfW, -halfH, halfH, 0.1, far)
+        : M4.persp(fov, aspect, Math.max(0.1, dist * 0.005), far)
+      const viewProj = M4.mul(proj, M4.lookAt(eye, target, [0, 0, 1]))
 
       const keyDir = norm([0.42, 0.55, 0.72])
       const shadowExtent = size * 1.6
@@ -13548,7 +13563,16 @@ function createGLRenderer(canvas) {
       const lightProj = M4.ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 1, shadowExtent * 4)
       const lightViewProj = M4.mul(lightProj, lightView)
 
-      const count = uploadMesh(mesh, matOf, target)
+      // Orbit, zoom and overlay changes only need new uniforms.
+      const colour = opts?.colour !== false
+      if (aoMesh !== mesh) { aoMesh = null; aoData = null }
+      if (!uploaded || uploaded.mesh !== mesh || uploaded.colour !== colour ||
+          uploaded.selected !== selected || uploaded.ao !== aoData) {
+        const count = uploadMesh(mesh, matOf)
+        uploaded = { mesh, colour, selected, ao: aoData, count }
+        uploads++
+      }
+      const count = uploaded.count
 
       // 1) shadow pass
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo)
@@ -13578,7 +13602,7 @@ function createGLRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, shadowTex)
 
-      if (!floorReady) buildFloor(Math.max(sceneSize * 3, 600))
+      if (floorExtent !== Math.max(sceneSize * 3, 600)) buildFloor(Math.max(sceneSize * 3, 600))
       gl.useProgram(floorProg)
       gl.uniformMatrix4fv(uni(floorProg, 'uViewProj'), false, viewProj)
       gl.uniformMatrix4fv(uni(floorProg, 'uLightViewProj'), false, lightViewProj)
@@ -13642,21 +13666,11 @@ function createGLRenderer(canvas) {
         gl.depthMask(true)
         gl.bindVertexArray(null)
       }
-      // self-check: read back a horizontal strip so a silently blank frame is
-      // detectable from the outside
-      const probe = new Uint8Array(4 * 64 * 4)
-      gl.readPixels(0, Math.floor(h * 0.5), 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, probe)
-      let nz = 0
-      let maxv = 0
-      for (let i = 0; i < probe.length; i += 4) {
-        if (probe[i] + probe[i + 1] + probe[i + 2] > 0) nz += 1
-        maxv = Math.max(maxv, probe[i], probe[i + 1], probe[i + 2])
-      }
       lastFrame = { eye, viewProj, invViewProj: M4.inverse(viewProj), w, h, dist }
       globalThis.__rfGLStats = {
         draws: ((globalThis.__rfGLStats || {}).draws || 0) + 1,
-        tris: count / 3, eye, dist, size, stripNonZero: nz, stripMax: maxv,
-        albedos: uniqueAlbedos,
+        tris: count / 3, eye, dist, size, ortho: !!cam.ortho,
+        albedos: uniqueAlbedos, uploads,
         firstAlb: null,
       }
     },
@@ -13681,7 +13695,7 @@ function createGLRenderer(canvas) {
         ]
         return [v[0] / v[3], v[1] / v[3], v[2] / v[3]]
       }
-      const near = unproject(0)
+      const near = unproject(-1)
       const far = unproject(1)
       const dir = norm(sub(far, near))
 
@@ -13709,8 +13723,10 @@ function createGLRenderer(canvas) {
     },
     dispose() {
       try {
-        gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteTexture(shadowTex)
+        gl.deleteBuffer(vbo); gl.deleteBuffer(floorVbo); gl.deleteTexture(shadowTex)
         gl.deleteFramebuffer(shadowFbo); gl.deleteVertexArray(vao); gl.deleteVertexArray(floorVao)
+        if (envTex) gl.deleteTexture(envTex)
+        for (const prog of [meshProg, floorProg, depthProg, lineProg]) gl.deleteProgram(prog)
         gl.deleteBuffer(lineVbo); gl.deleteVertexArray(lineVao)
       } catch (e) { /* context already gone */ }
     },
@@ -14342,10 +14358,6 @@ function relTime(ts) {
   const hrs = Math.round(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
   return `${Math.round(hrs / 24)}d ago`
-}
-
-function slug(text) {
-  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'build'
 }
 
 // ── the spec rail: seven tabs, each answering one build question ────────────
@@ -15886,14 +15898,8 @@ function Studio() {
     globalThis.__rfFly = () => startFly()
     return () => window.removeEventListener('keydown', onKey)
   }, [flyOn, startFly, stopFly])
-  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false, scale: true })
-  // the camera must fit the machine AND the scale figure, so the framing box is
-  // the machine's dims plus the figure's reach
-  const frameDims = useMemo(() => {
-    const d = analysis.dims.slice()
-    if (opts.scale) d[0] += SCALE_EXTRA_MM
-    return d
-  }, [analysis.dims, opts.scale])
+  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false, scale: false })
+  const frameDims = analysis.dims
   const [explodeF, setExplodeF] = useState(0.7) // assembly-view spread, 0..1.2
 
   // A joint set can change with the brief (3-DoF → 6-DoF): keep the pose array
@@ -16510,7 +16516,8 @@ function Studio() {
       for (let i = 0; i < mach.length; i++) xf.combined[i] = mach[i]
       if (xf.rt) for (let i = 0; i < xf.rt.length; i++) xf.combined[mach.length + i] = xf.rt[i]
     }
-    return xf.combined
+    // applyChassis mutates the pooled vertices. Give each pose a new cache key.
+    return chassis ? xf.combined.slice() : xf.combined
   }, [mesh, chassis, rtTris, teleopKind, benchEnv])
 
   // The overlay rides the machine in plan, but its points live ON the terrain:
@@ -16521,10 +16528,7 @@ function Studio() {
   const camFocus = useMemo(() => {
     if (!chassis) return null
     const c = Math.cos(chassis.yaw), sn = Math.sin(chassis.yaw)
-    // frame the machine AND the 1.75m figure standing beside it, or the scale
-    // reference is drawn outside the frustum and might as well not exist
-    const shift = opts.scale ? SCALE_EXTRA_MM / 2 : 0
-    const cx = (machBounds.min[0] + machBounds.max[0]) / 2 + shift
+    const cx = (machBounds.min[0] + machBounds.max[0]) / 2
     const cy = (machBounds.min[1] + machBounds.max[1]) / 2
     const cz = (machBounds.min[2] + machBounds.max[2]) / 2
     return [
@@ -16538,10 +16542,21 @@ function Studio() {
     const d = [0, 1, 2].map((i) => machBounds.max[i] - machBounds.min[i])
     return Math.min(1600, Math.max(160, Math.max(...d) * 0.8))
   }, [machBounds])
-  const viewOpts = useMemo(
-    () => ({ ...opts, subjectR, subjectBounds: machBounds, focus: camFocus }),
-    [opts, subjectR, machBounds, camFocus],
-  )
+  const figure = useMemo(() => opts.scale ? scaleFigureOverlay(design.nodes) : null, [opts.scale, design.nodes])
+  const viewOpts = useMemo(() => {
+    let subjectBounds = machBounds
+    if (figure && !camFocus) {
+      const min = machBounds.min.slice(), max = machBounds.max.slice()
+      for (let i = 0; i < figure.data.length; i += 6) {
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], figure.data[i + k])
+          max[k] = Math.max(max[k], figure.data[i + k])
+        }
+      }
+      subjectBounds = { min, max }
+    }
+    return { ...opts, subjectR, subjectBounds, focus: camFocus, fitDist: CAM_FOR(frameDims).dist }
+  }, [opts, subjectR, machBounds, camFocus, figure, frameDims])
   const benchOvWorld = useMemo(() => {
     if (!rawOv || !chassis) return rawOv
     const c = Math.cos(chassis.yaw), sn = Math.sin(chassis.yaw)
@@ -16563,7 +16578,7 @@ function Studio() {
   // the 1.75m scale figure. Two buffers would mean two draw calls and a second
   // place for the geometry to lie about itself.
   const ovAll = useMemo(() => {
-    const fig = opts.scale ? scaleFigureOverlay(design.nodes) : null
+    const fig = figure
     const bench = benchOvWorld
     if (!fig && !bench) return null
     if (!fig) return bench
@@ -16572,7 +16587,7 @@ function Studio() {
     data.set(bench.data, 0)
     data.set(fig.data, bench.data.length)
     return { data, verts: bench.verts + fig.verts }
-  }, [benchOvWorld, design.nodes, opts.scale])
+  }, [benchOvWorld, figure])
 
   const armHudIk = armMode === 2 ? (ikLRef.current || ikRef.current) : ikRef.current
   const armHud = armMode && armHudIk && !(autotestRef.current && autotestRef.current.running)

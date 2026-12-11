@@ -154,7 +154,7 @@ function buildArm(brief) {
 
   joint(d, 'shoulder', 'Shoulder pitch', 'y', [0, 0, baseH], -85, 85, undefined, 30)
 
-  box(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 'shell', { joint: 'shoulder', print: true })
+  rbox(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 2, 'shell', { joint: 'shoulder', print: true })
   for (const sy of [-1, 1]) {
     box(d, `upper-rib-${sy}`, [L1 * 0.86, 4, ARM_SEG.h * 0.42], [L1 / 2, sy * (ARM_SEG.w / 2 + 2), baseH + 2], 'accent', { joint: 'shoulder', print: true })
   }
@@ -169,7 +169,7 @@ function buildArm(brief) {
 
   joint(d, 'elbow', 'Elbow pitch', 'y', [L1, 0, baseH], -140, 140, undefined, -55)
 
-  box(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 'shell', { joint: 'elbow', print: true })
+  rbox(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 2, 'shell', { joint: 'elbow', print: true })
   for (const sy of [-1, 1]) {
     box(d, `fore-rib-${sy}`, [L2 * 0.84, 4, (ARM_SEG.h - 4) * 0.4], [L1 + L2 / 2, sy * (ARM_SEG.w / 2 - 1), baseH + 1], 'accent', { joint: 'elbow', print: true })
   }

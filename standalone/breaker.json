@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Single-pole breaker clearance study",
+  "mission": "Illustrative 18 × 78.5 × 94 mm panel layout envelope. Check the exact supplier part before use.",
+  "parts": [
+    {"id":"rear_housing","kind":"rbox","at":[0,14.25,47],"size":[18,50,94],"r":1.2,"mat":"shell"},
+    {"id":"front_housing","parent":"rear_housing","kind":"rbox","at":[0,-34.75,0],"size":[18,19.5,45],"r":1.4,"mat":"shell"},
+    {"id":"handle","kind":"rbox","at":[0,-34.75,49],"size":[13,9,12],"r":1.2,"mat":"servo"},
+    {"id":"indicator","kind":"box","at":[0,-30.5,61],"size":[9,0.5,3],"mat":"accent"},
+    {"id":"upper_terminal","kind":"cyl","at":[0,-11.5,82],"axis":"y","r":4.1,"h":1.5,"mat":"steel"},
+    {"id":"lower_terminal","kind":"cyl","at":[0,-11.5,12],"axis":"y","r":4.1,"h":1.5,"mat":"steel"}
+  ],
+  "steps": ["Use only to reserve panel space. Replace with a supplier STEP model before checking clearances. This is not an electrical design or a functional breaker."]
+}

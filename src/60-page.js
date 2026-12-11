@@ -727,14 +727,8 @@ function Studio() {
     globalThis.__rfFly = () => startFly()
     return () => window.removeEventListener('keydown', onKey)
   }, [flyOn, startFly, stopFly])
-  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false, scale: true })
-  // the camera must fit the machine AND the scale figure, so the framing box is
-  // the machine's dims plus the figure's reach
-  const frameDims = useMemo(() => {
-    const d = analysis.dims.slice()
-    if (opts.scale) d[0] += SCALE_EXTRA_MM
-    return d
-  }, [analysis.dims, opts.scale])
+  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false, scale: false })
+  const frameDims = analysis.dims
   const [explodeF, setExplodeF] = useState(0.7) // assembly-view spread, 0..1.2
 
   // A joint set can change with the brief (3-DoF → 6-DoF): keep the pose array
@@ -1351,7 +1345,8 @@ function Studio() {
       for (let i = 0; i < mach.length; i++) xf.combined[i] = mach[i]
       if (xf.rt) for (let i = 0; i < xf.rt.length; i++) xf.combined[mach.length + i] = xf.rt[i]
     }
-    return xf.combined
+    // applyChassis mutates the pooled vertices. Give each pose a new cache key.
+    return chassis ? xf.combined.slice() : xf.combined
   }, [mesh, chassis, rtTris, teleopKind, benchEnv])
 
   // The overlay rides the machine in plan, but its points live ON the terrain:
@@ -1362,10 +1357,7 @@ function Studio() {
   const camFocus = useMemo(() => {
     if (!chassis) return null
     const c = Math.cos(chassis.yaw), sn = Math.sin(chassis.yaw)
-    // frame the machine AND the 1.75m figure standing beside it, or the scale
-    // reference is drawn outside the frustum and might as well not exist
-    const shift = opts.scale ? SCALE_EXTRA_MM / 2 : 0
-    const cx = (machBounds.min[0] + machBounds.max[0]) / 2 + shift
+    const cx = (machBounds.min[0] + machBounds.max[0]) / 2
     const cy = (machBounds.min[1] + machBounds.max[1]) / 2
     const cz = (machBounds.min[2] + machBounds.max[2]) / 2
     return [
@@ -1379,10 +1371,21 @@ function Studio() {
     const d = [0, 1, 2].map((i) => machBounds.max[i] - machBounds.min[i])
     return Math.min(1600, Math.max(160, Math.max(...d) * 0.8))
   }, [machBounds])
-  const viewOpts = useMemo(
-    () => ({ ...opts, subjectR, subjectBounds: machBounds, focus: camFocus }),
-    [opts, subjectR, machBounds, camFocus],
-  )
+  const figure = useMemo(() => opts.scale ? scaleFigureOverlay(design.nodes) : null, [opts.scale, design.nodes])
+  const viewOpts = useMemo(() => {
+    let subjectBounds = machBounds
+    if (figure && !camFocus) {
+      const min = machBounds.min.slice(), max = machBounds.max.slice()
+      for (let i = 0; i < figure.data.length; i += 6) {
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], figure.data[i + k])
+          max[k] = Math.max(max[k], figure.data[i + k])
+        }
+      }
+      subjectBounds = { min, max }
+    }
+    return { ...opts, subjectR, subjectBounds, focus: camFocus, fitDist: CAM_FOR(frameDims).dist }
+  }, [opts, subjectR, machBounds, camFocus, figure, frameDims])
   const benchOvWorld = useMemo(() => {
     if (!rawOv || !chassis) return rawOv
     const c = Math.cos(chassis.yaw), sn = Math.sin(chassis.yaw)
@@ -1404,7 +1407,7 @@ function Studio() {
   // the 1.75m scale figure. Two buffers would mean two draw calls and a second
   // place for the geometry to lie about itself.
   const ovAll = useMemo(() => {
-    const fig = opts.scale ? scaleFigureOverlay(design.nodes) : null
+    const fig = figure
     const bench = benchOvWorld
     if (!fig && !bench) return null
     if (!fig) return bench
@@ -1413,7 +1416,7 @@ function Studio() {
     data.set(bench.data, 0)
     data.set(fig.data, bench.data.length)
     return { data, verts: bench.verts + fig.verts }
-  }, [benchOvWorld, design.nodes, opts.scale])
+  }, [benchOvWorld, figure])
 
   const armHudIk = armMode === 2 ? (ikLRef.current || ikRef.current) : ikRef.current
   const armHud = armMode && armHudIk && !(autotestRef.current && autotestRef.current.running)

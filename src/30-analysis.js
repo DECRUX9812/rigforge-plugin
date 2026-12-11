@@ -517,18 +517,15 @@ function analyze(design) {
   }
   if (overhang.brim && overhang.brim.length) {
     const names = overhang.brim.slice(0, 3).map((p) => `${prettyPart(p.id)} (${Math.round(p.contact * 100)}%)`).join(', ')
-    // A warning you cannot act on is a fact, not advice. Applying the fix sets
-    // brief.brim, which travels into the print pack and the spec — so the ack
-    // here is a claim about a real artefact, not a dismissed banner.
     if (design.brief && design.brief.brim) {
       checks.push({
-        level: 'ok',
-        msg: `Brim enabled in the print pack for ${overhang.brim.length} part(s) — ${names}. The 3MF and the spec sheet both carry the setting.`,
+        level: 'warn',
+        msg: `Brim requested for ${names}. Enable it in your slicer before printing. The 3MF contains geometry only.`,
       })
     } else {
       checks.push({
         level: 'warn',
-        fix: { id: 'brim', label: 'Add a brim', patch: { brim: true } },
+        fix: { id: 'brim', label: 'Request a brim', patch: { brim: true } },
         msg: `${overhang.brim.length} part(s) touch the bed on under 30% of their footprint — ${names}. Give the slicer a brim or raft, or the first layer can lift mid-print.`,
       })
     }

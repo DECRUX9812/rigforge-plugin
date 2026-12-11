@@ -2112,6 +2112,25 @@ check('scale: the reference figure is exactly 1.75m tall and stands clear of the
   return `${h.toFixed(1)}mm tall · clears the design by ${(minX - b.max[0]).toFixed(0)}mm`
 })
 
+check('custom CAD refuses oversized tessellation and cyclic joints before meshing', () => {
+  const { design, analysis } = A.composeDesign({
+    archetype: 'custom',
+    joints: [{ id: 'a', parent: 'b' }, { id: 'b', parent: 'a' }],
+    nodes: [
+      { id: 'safe', kind: 'box', size: [20, 10, 5] },
+      { kind: 'cyl', r: 4, h: 10, segs: 10000000 },
+      { kind: 'gear', m: 1, z: 1000000, w: 5 },
+      { kind: 'lathe', profile: Array(100).fill([1, 2]), segs: 1024 },
+      { kind: 'bend', R: 3, r: 1, arc: 100000000 },
+    ],
+  })
+  assert(design.nodes.length === 1 && A.buildMesh(design).length === 12, 'unexpected geometry survived')
+  const failures = analysis.checks.filter(c => c.level === 'fail')
+  assert(failures.filter(c => /Node .* skipped/.test(c.msg)).length === 4, 'missing geometry refusal')
+  assert(failures.some(c => /Joint cycle/.test(c.msg)) && design.joints.some(j => !j.parent), 'cycle survived')
+  return 'valid box preserved, four rejected nodes and one disconnected cycle'
+})
+
 // ── report ──────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 for (const r of results) {

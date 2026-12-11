@@ -4,3 +4,6 @@ node_modules
 tests/tmp
 videos/*/render/
 videos/*/renders/raw-cut.mp4
+
+/dist/
+/standalone/.generated/

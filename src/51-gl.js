@@ -5,9 +5,8 @@
 // of that is available in the browser itself, so this file talks to WebGL2
 // directly — no three.js, which a plugin is not allowed to import anyway.
 //
-// What it draws: the same triangles the STL exporter writes, flat-shaded (a
-// machined part has facets; smoothing them is what made it look like clay),
-// lit by a three-point rig plus a hemisphere, with a cast shadow on a studio
+// The same triangles as the STL, with crease-aware normals shared with
+// the CPU renderer, a three-point rig and shadows on the studio
 // floor. If the context cannot be created the caller keeps the 2D renderer.
 
 const GL_VS = `#version 300 es
@@ -148,6 +147,8 @@ float spec(vec3 n, vec3 l, vec3 v, float rough) {
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(uEye - vWorld);
+  // Imported parts can have opposite winding within a single assembly.
+  if (dot(n, v) < 0.0) n = -n;
   vec3 albedo = vMat.rgb;
   float rough = clamp(vSurf.x, 0.06, 1.0);
 
@@ -227,7 +228,7 @@ void main() {
   // puts a real edge highlight on a silhouette.
   vec3 envLin = pow(max(env, vec3(0.0)), vec3(2.2)) * 6.0;
   float fresnelEnv = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  vec3 reflection = envLin * mix(fresnelEnv, 1.0, metal) * (1.0 - rough * 0.55);
+  vec3 reflection = envLin * mix(vec3(fresnelEnv), albedo, metal) * (1.0 - rough * 0.55);
 
   // Bounce: the floor throws light back up at everything, tinted by what the
   // machine is made of. Without it the underside of every part is dead black and
@@ -240,6 +241,7 @@ void main() {
   // is per-vertex, done once per build on the CPU, and cached by mesh identity.
   // It damps the diffuse/ambient terms only — reflections and the key stay crisp.
   float occ = mix(1.0, clamp(vAO, 0.0, 1.0), 0.8);
+  specular *= mix(vec3(1.0), albedo, metal);
   vec3 color = diffuse * (0.42 + 0.58 * occ) + ambient * occ + specular + reflection + bounce + albedo * glow;
   color = aces(color * 1.0);
   fragColor = vec4(toSRGB(color), 1.0);
@@ -453,11 +455,19 @@ function compile(gl, type, src) {
 
 function program(gl, vs, fs) {
   const p = gl.createProgram()
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs))
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs))
-  gl.linkProgram(p)
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
-  return p
+  try {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = compile(gl, type, source)
+      gl.attachShader(p, shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(p)
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
+    return p
+  } catch (error) {
+    gl.deleteProgram(p)
+    throw error
+  }
 }
 
 const M4 = {
@@ -530,11 +540,6 @@ M4.inverse = (m) => {
   return o
 }
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-
 /** Linear colour for a material, mirroring the 2D table but as floats. */
 /** FILAMENT tints are 0-255 sRGB; MAT albedo is already linear. */
 function toLin(rgb) {
@@ -552,7 +557,7 @@ function matParams(m) {
     rough: m.rough != null ? m.rough : 0.5,
     metal: m.metal || 0,
     glow: m.glow || 0,
-    printed: m.printed != null ? m.printed : (m.metal || 0) < 0.5,
+    printed: m.printed === true,
   }
 }
 
@@ -575,6 +580,7 @@ function createGLRenderer(canvas) {
     depthProg = program(gl, DEPTH_VS, DEPTH_FS)
     lineProg = program(gl, LINE_VS, LINE_FS)
   } catch (e) {
+    for (const prog of [meshProg, floorProg, depthProg, lineProg]) if (prog) gl.deleteProgram(prog)
     globalThis.__rfGL = e.message
     return { ok: false, draw() {}, dispose() {}, error: e.message }
   }
@@ -585,10 +591,8 @@ function createGLRenderer(canvas) {
 
   const vao = gl.createVertexArray()
   const vbo = gl.createBuffer()
-  const ibo = gl.createBuffer()
   const floorVao = gl.createVertexArray()
   const floorVbo = gl.createBuffer()
-  const floorIbo = gl.createBuffer()
   const lineVao = gl.createVertexArray()
   const lineVbo = gl.createBuffer()
 
@@ -613,10 +617,10 @@ function createGLRenderer(canvas) {
   let aoMesh = null
   let aoData = null
   let lastFrame = null
-  let baseDist = 0
   let uniqueAlbedos = 0
-  let floorReady = false
-  let lastKey = ''
+  let floorExtent = 0
+  let uploaded = null
+  let uploads = 0
 
   function buildFloor(extent) {
     const v = new Float32Array([
@@ -628,10 +632,10 @@ function createGLRenderer(canvas) {
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
-    floorReady = true
+    floorExtent = extent
   }
 
-  function uploadMesh(mesh, matOf, centre) {
+  function uploadMesh(mesh, matOf) {
     // occlusion arrives asynchronously: the bake is ~0.4 s on a real mesh, so it
     // runs on idle after the user stops dragging, and the frame simply draws
     // unoccluded until it lands
@@ -644,37 +648,22 @@ function createGLRenderer(canvas) {
     const tri = mesh.length
     const stride = 3 + 3 + 4 + 3 + 1
     const data = new Float32Array(tri * 3 * stride)
-    // Which way do the faces point? Meshes arrive from several generators, so
-    // the winding is not guaranteed; measure it against the model centre once
-    // and flip the whole set if it is consistently inward, rather than guessing
-    // per face.
-    let sign = 0
-    const normals = new Array(tri)
-    for (let i = 0; i < tri; i += 1) {
-      const [a, b, c] = mesh[i].pts
-      const n = norm(cross(sub(b, a), sub(c, a)))
-      normals[i] = n
-      const cen = [(a[0] + b[0] + c[0]) / 3 - centre[0], (a[1] + b[1] + c[1]) / 3 - centre[1], (a[2] + b[2] + c[2]) / 3 - centre[2]]
-      sign += dot(n, cen) >= 0 ? 1 : -1
-    }
-    const flip = sign < 0 ? -1 : 1
-
+    const normals = meshData(mesh).cornerN
     const seen = new Set()
     let o = 0
     for (let i = 0; i < tri; i += 1) {
       const t = mesh[i]
       const [a, b, c] = t.pts
-      const raw = normals[i]
-      const n = [raw[0] * flip, raw[1] * flip, raw[2] * flip]
       const m = matParams(matOf(t))
       seen.add(m.alb.map((c) => c.toFixed(2)).join(','))
       const corners = [a, b, c]
       for (let cornerIndex = 0; cornerIndex < 3; cornerIndex += 1) {
         const p = corners[cornerIndex]
         data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]
-        data[o++] = n[0]; data[o++] = n[1]; data[o++] = n[2]
+        const j = i * 9 + cornerIndex * 3
+        data[o++] = normals[j]; data[o++] = normals[j + 1]; data[o++] = normals[j + 2]
         data[o++] = m.alb[0]; data[o++] = m.alb[1]; data[o++] = m.alb[2]; data[o++] = m.glow
-        data[o++] = m.rough; data[o++] = m.metal; data[o++] = m.printed ? 1 : 0
+        data[o++] = m.rough; data[o++] = m.metal; data[o++] = (m.printed || t.mat === 'shell') ? 1 : 0
         data[o++] = aoAttr ? aoAttr[i * 3 + cornerIndex] : 1
       }
     }
@@ -693,7 +682,7 @@ function createGLRenderer(canvas) {
 
   return {
     ok: true,
-    draw(mesh, cam, opts, matOf, bounds, overlay) {
+    draw(mesh, cam, opts, matOf, bounds, overlay, selected) {
       const w = canvas.width
       const h = canvas.height
       if (!w || !h || !mesh || !mesh.length) return
@@ -724,74 +713,33 @@ function createGLRenderer(canvas) {
         bounds.max[1] - bounds.min[1],
         bounds.max[2] - bounds.min[2],
       ) : size
-      // Frame the machine by its own bounds: a 1170mm gantry and a 90mm board
-      // must both fill the view, and nothing may be cropped off-screen. The
-      // wheel still works, because cam.dist scales the fitted distance.
-      const FOV = 0.60
-      const margin = 1.28
-      const fitH = (size * 0.5) / Math.tan(FOV / 2) * margin
+      // Solve the field-of-view constraints in camera coordinates. Fit the
+      // neutral pose once per view, then apply wheel/fly zoom independently.
+      const target = opts?.focus || [cx, cy, cz]
+      const { yaw, pitch } = cam
+      const back = [Math.cos(pitch) * Math.sin(yaw), Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch)]
+      const right = norm(cross([0, 0, 1], back))
+      const up = cross(back, right)
       const aspect = w / h
-      const fitW = fitH / Math.min(1, aspect)
-      const fit = Math.max(fitH, fitW)
-      // cam.dist is an absolute mm value that predates the GPU path; treat the
-      // first value seen as neutral and read later ones as a relative zoom, so
-      // the fitted framing is the default and the wheel still works.
-      if (!baseDist && cam.dist) baseDist = cam.dist
-      const zoom = (cam.dist && baseDist ? cam.dist / baseDist : 1)
-      let dist = fit * Math.max(0.5, Math.min(2.6, zoom))
-
-      // Bias the subject up and to the left so the title block in the bottom
-      // right never sits on top of the machine.
-      const target = (opts && opts.focus) || [cx, cy, cz + size * 0.02]
-      const yaw = cam.yaw
-      const pitch = cam.pitch
-      // Z-up, matching the studio's model space: height is z, so the orbit
-      // lifts along z and the floor is the XY plane
-      const eyeAt = (d) => [
-        target[0] + d * Math.cos(pitch) * Math.sin(yaw),
-        target[1] + d * Math.cos(pitch) * Math.cos(yaw),
-        target[2] + d * Math.sin(pitch),
-      ]
-      let eye = eyeAt(dist)
-      let proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-      let view = M4.lookAt(eye, target, [0, 0, 1])
-      let viewProj = M4.mul(proj, view)
-
-      // Fit by what actually projects on screen, not by a radius guess: project
-      // the eight bbox corners and pull the camera back until every one lands
-      // inside a safe rectangle that leaves room for the title block and the
-      // caption. Three passes is enough to converge, and it makes a 90mm board
-      // and a 2m gantry frame identically.
-      const SAFE_X = 0.74
-      const SAFE_TOP = 0.72
-      const SAFE_BOTTOM = 0.56
-      for (let pass = 0; pass < 4; pass += 1) {
-        let worst = 1
-        for (let corner = 0; corner < 8; corner += 1) {
-          const p = [
-            corner & 1 ? subj.max[0] : subj.min[0],
-            corner & 2 ? subj.max[1] : subj.min[1],
-            corner & 4 ? subj.max[2] : subj.min[2],
-          ]
-          const x = viewProj[0] * p[0] + viewProj[4] * p[1] + viewProj[8] * p[2] + viewProj[12]
-          const y = viewProj[1] * p[0] + viewProj[5] * p[1] + viewProj[9] * p[2] + viewProj[13]
-          const wv = viewProj[3] * p[0] + viewProj[7] * p[1] + viewProj[11] * p[2] + viewProj[15]
-          if (Math.abs(wv) < 1e-6) continue
-          const nx = x / wv
-          const ny = y / wv
-          worst = Math.max(
-            worst,
-            Math.abs(nx) / SAFE_X,
-            ny > 0 ? ny / SAFE_TOP : Math.abs(ny) / SAFE_BOTTOM,
-          )
-        }
-        if (worst <= 1.02) break
-        dist *= worst * 1.03
-        eye = eyeAt(dist)
-        proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-        view = M4.lookAt(eye, target, [0, 0, 1])
-        viewProj = M4.mul(proj, view)
+      const fov = 0.60
+      const slope = Math.tan(fov / 2)
+      let fit = 1
+      for (let i = 0; i < 8; i++) {
+        const p = target.map((v, k) => (i & (1 << k) ? subj.max : subj.min)[k] - v)
+        const y = dot(p, up)
+        const halfHeight = Math.max(Math.abs(dot(p, right)) / (aspect * 0.84), Math.abs(y) / (y > 0 ? 0.68 : 0.60))
+        fit = Math.max(fit, halfHeight / slope + (cam.ortho ? 0 : dot(p, back)))
       }
+      const zoom = opts?.fitDist ? cam.dist / opts.fitDist : 1
+      const dist = cam.ortho ? size * 2 : fit * zoom
+      const eye = target.map((v, i) => v + dist * back[i])
+      const halfH = fit * slope * zoom
+      const halfW = halfH * aspect
+      const far = dist * 8 + sceneSize * 6
+      const proj = cam.ortho
+        ? M4.ortho(-halfW, halfW, -halfH, halfH, 0.1, far)
+        : M4.persp(fov, aspect, Math.max(0.1, dist * 0.005), far)
+      const viewProj = M4.mul(proj, M4.lookAt(eye, target, [0, 0, 1]))
 
       const keyDir = norm([0.42, 0.55, 0.72])
       const shadowExtent = size * 1.6
@@ -802,7 +750,16 @@ function createGLRenderer(canvas) {
       const lightProj = M4.ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 1, shadowExtent * 4)
       const lightViewProj = M4.mul(lightProj, lightView)
 
-      const count = uploadMesh(mesh, matOf, target)
+      // Orbit, zoom and overlay changes only need new uniforms.
+      const colour = opts?.colour !== false
+      if (aoMesh !== mesh) { aoMesh = null; aoData = null }
+      if (!uploaded || uploaded.mesh !== mesh || uploaded.colour !== colour ||
+          uploaded.selected !== selected || uploaded.ao !== aoData) {
+        const count = uploadMesh(mesh, matOf)
+        uploaded = { mesh, colour, selected, ao: aoData, count }
+        uploads++
+      }
+      const count = uploaded.count
 
       // 1) shadow pass
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo)
@@ -832,7 +789,7 @@ function createGLRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, shadowTex)
 
-      if (!floorReady) buildFloor(Math.max(sceneSize * 3, 600))
+      if (floorExtent !== Math.max(sceneSize * 3, 600)) buildFloor(Math.max(sceneSize * 3, 600))
       gl.useProgram(floorProg)
       gl.uniformMatrix4fv(uni(floorProg, 'uViewProj'), false, viewProj)
       gl.uniformMatrix4fv(uni(floorProg, 'uLightViewProj'), false, lightViewProj)
@@ -896,21 +853,11 @@ function createGLRenderer(canvas) {
         gl.depthMask(true)
         gl.bindVertexArray(null)
       }
-      // self-check: read back a horizontal strip so a silently blank frame is
-      // detectable from the outside
-      const probe = new Uint8Array(4 * 64 * 4)
-      gl.readPixels(0, Math.floor(h * 0.5), 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, probe)
-      let nz = 0
-      let maxv = 0
-      for (let i = 0; i < probe.length; i += 4) {
-        if (probe[i] + probe[i + 1] + probe[i + 2] > 0) nz += 1
-        maxv = Math.max(maxv, probe[i], probe[i + 1], probe[i + 2])
-      }
       lastFrame = { eye, viewProj, invViewProj: M4.inverse(viewProj), w, h, dist }
       globalThis.__rfGLStats = {
         draws: ((globalThis.__rfGLStats || {}).draws || 0) + 1,
-        tris: count / 3, eye, dist, size, stripNonZero: nz, stripMax: maxv,
-        albedos: uniqueAlbedos,
+        tris: count / 3, eye, dist, size, ortho: !!cam.ortho,
+        albedos: uniqueAlbedos, uploads,
         firstAlb: null,
       }
     },
@@ -935,7 +882,7 @@ function createGLRenderer(canvas) {
         ]
         return [v[0] / v[3], v[1] / v[3], v[2] / v[3]]
       }
-      const near = unproject(0)
+      const near = unproject(-1)
       const far = unproject(1)
       const dir = norm(sub(far, near))
 
@@ -963,8 +910,10 @@ function createGLRenderer(canvas) {
     },
     dispose() {
       try {
-        gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteTexture(shadowTex)
+        gl.deleteBuffer(vbo); gl.deleteBuffer(floorVbo); gl.deleteTexture(shadowTex)
         gl.deleteFramebuffer(shadowFbo); gl.deleteVertexArray(vao); gl.deleteVertexArray(floorVao)
+        if (envTex) gl.deleteTexture(envTex)
+        for (const prog of [meshProg, floorProg, depthProg, lineProg]) gl.deleteProgram(prog)
         gl.deleteBuffer(lineVbo); gl.deleteVertexArray(lineVao)
       } catch (e) { /* context already gone */ }
     },

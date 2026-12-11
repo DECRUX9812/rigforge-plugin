@@ -677,7 +677,9 @@ function gearOutline(T, pitchR, rootR, tipR) {
     return aPitch + invA - inv(Math.acos(Math.min(1, rb / r)))
   }
   const flankBot = Math.max(rootR, rb)
-  const thRoot = halfThick(flankBot)
+  // The radial root-to-base connection used to lie on a cap fan ray.
+  // Give the root a small relief so those cap triangles have positive area.
+  const thRoot = halfThick(flankBot) + (rootR < flankBot - 1e-6 ? 0.025 * aPitch : 0)
   const space = Math.PI / T
   if (space - thRoot < space * 0.08) {
     // tooth gap nearly closed — trapezoid fallback
@@ -927,7 +929,7 @@ function buildMesh(design, explode, spin) {
       const a = phase * dir
       const c = Math.cos(a)
       const sn = Math.sin(a)
-      const o = node.pos || [0, 0, 0]
+      const o = node.rotor.centre || node.pos || [0, 0, 0]
       add = add.map((t) => ({
         ...t,
         pts: t.pts.map((p) => {

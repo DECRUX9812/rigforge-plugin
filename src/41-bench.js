@@ -213,7 +213,9 @@ function benchTorqueMargins(design, mat, extra) {
       const tx = -r[1] * mg, ty = r[0] * mg
       tauNm += Math.abs(tx * ax[0] + ty * ax[1]) / 1000
     }
-    const need = tauNm // N·m
+    // A straight leg can be unloaded at rest. Include its builder's gait
+    // requirement so that a zero lever arm cannot imply unlimited capacity.
+    const need = design.archetype === 'quadruped' ? Math.max(tauNm, act.need || 0) : tauNm
     const stall = act.effective || 0
     out.push({ joint: j.id, label: j.label, needNm: need, stallNm: stall, margin: stall > 0 ? stall / Math.max(need, 1e-6) : 0 })
   }
@@ -256,7 +258,7 @@ function benchReport(design, analysis, opts = {}) {
     const tipNm = (massG / 1000) * 9.81 * (overhangMm / 1000 + 0.05)
     const ok = clamps >= 2 && holdingNm > tipNm * 2
     status(ok, ok, 'Base stability (bolted)', clamps
-      ? `${clamps}× M6 clamps hold ${Math.round(holdingNm)} N·m against a ${tipNm.toFixed(1)} N·m overturning moment; CoM sits ${Math.round(overhangMm)}mm past the plate, which is normal for a fixed-base arm at rest.`
+      ? `${clamps}× M6 clamps, assumed capacity ${Math.round(holdingNm)} N·m against a ${tipNm.toFixed(1)} N·m overturning moment; CoM sits ${Math.round(overhangMm)}mm past the plate. Verify the mounting capacity before use.`
       : `CoM sits ${Math.round(overhangMm)}mm outside the base plate and nothing holds it down — clamp or bolt the base, or the arm lifts off the bench at full extension.`)
   } else {
     status(flatMm > 15, flatMm > 0, 'Stability (flat)', `${Math.round(flatMm)}mm CoM margin inside the ${hull.length}-point support polygon · ${Math.round(massG)}g`)

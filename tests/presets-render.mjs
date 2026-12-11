@@ -1,92 +1,47 @@
-// Every preset must actually DRAW. The engine suite proves the numbers; this
-// proves a machine reaches the viewport — a blank canvas with a perfect BOM is
-// still a broken product.
+// Capture immediately before and after the actual machine draw. The default
+// page already contains an arm, so it cannot serve as an empty reference.
 import { chromium } from 'playwright'
 import { loadEngine } from './lib-engine.mjs'
-
-const PORT = process.env.PORT || 18761
 const A = loadEngine()
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-const errs = []
-page.on('pageerror', (e) => errs.push(e.message))
-
-// baseline: the same viewport before any brief is seeded
-await page.goto(`http://127.0.0.1:${PORT}/preview.html`)
-await page.waitForTimeout(2200)
-const baseBox = await page.evaluate(() => {
-  const cv = [...document.querySelectorAll('canvas')]
-    .sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0]
-  if (!cv) return null
-  const r = cv.getBoundingClientRect()
-  return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(Math.min(360, r.width)), height: Math.round(Math.min(225, r.height)) }
-})
-const baselineB64 = (baseBox && baseBox.width > 100
-  ? await page.screenshot({ clip: baseBox })
-  : await page.screenshot()).toString('base64')
-
-
-async function diffPct(page, a64, b64) {
-  return page.evaluate(async ([x, y]) => {
-    const load = async (str) => {
-      const img = new Image()
-      img.src = 'data:image/png;base64,' + str
-      await img.decode()
-      const c = document.createElement('canvas')
-      c.width = 180; c.height = 112
-      const g = c.getContext('2d')
-      g.drawImage(img, 0, 0, 180, 112)
-      return g.getImageData(0, 0, 180, 112).data
-    }
-    const A = await load(x)
-    const B = await load(y)
-    let diff = 0
-    for (let i = 0; i < A.length; i += 4) {
-      const la = 0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]
-      const lb = 0.2126 * B[i] + 0.7152 * B[i + 1] + 0.0722 * B[i + 2]
-      if (Math.abs(la - lb) > 18) diff += 1
-    }
-    return { changed: Math.round((diff / (A.length / 4)) * 1000) / 10 }
-  }, [a64, b64])
-}
-
-// Negative control: the same frame compared with itself must score 0. If it does
-// not, the measurement is reading noise — a clock in the header, a blinking
-// caret — and '3% changed' means nothing.
-const control = await diffPct(page, baselineB64, baselineB64)
-console.log(`  control (same frame twice): ${control.changed}% — must be 0`)
-
-const rows = []
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 let failures = 0
-for (const preset of A.PRESETS) {
-  errs.length = 0
-  const brief = encodeURIComponent(JSON.stringify(preset.brief))
-  await page.goto(`http://127.0.0.1:${PORT}/preview.html?lastBrief=${brief}`)
-  await page.waitForTimeout(2200)
-  // A screenshot, re-read inside a scratch page. Reading the live canvas gives
-  // zeros: the renderer clears its drawing buffer, so what the user sees only
-  // exists once the compositor has a frame.
-  // Variance cannot tell a machine from an empty grid: the floor grid and the
-  // axis overlay have more contrast than a small machine does (empty viewport
-  // measures sd 35, the arm 24). So measure the thing that actually differs —
-  // how much of the viewport CHANGES when a machine is loaded, compared with the
-  // same crop before any brief was seeded.
-  const box = await page.evaluate(() => {
-    const cv = [...document.querySelectorAll('canvas')]
-      .sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0]
-    if (!cv) return null
-    const r = cv.getBoundingClientRect()
-    return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(Math.min(360, r.width)), height: Math.round(Math.min(225, r.height)) }
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.drawArrays
+    WebGL2RenderingContext.prototype.drawArrays = function (mode, start, count) {
+      if (window.measurement || mode !== this.TRIANGLES || count <= 6 || this.getParameter(this.FRAMEBUFFER_BINDING))
+        return original.call(this, mode, start, count)
+      const w = this.drawingBufferWidth, h = this.drawingBufferHeight
+      const read = () => {
+        const data = new Uint8Array(w * h * 4)
+        this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, data)
+        return data
+      }
+      const diff = (a, b) => {
+        let n = 0
+        for (let i = 0; i < a.length; i += 4)
+          if (Math.max(...[0, 1, 2].map(k => Math.abs(a[i+k] - b[i+k]))) > 18) n++
+        return n / (w * h)
+      }
+      const floor = read()
+      const control = diff(floor, read())
+      original.call(this, mode, start, count)
+      window.measurement = { control, coverage: diff(floor, read()) }
+    }
   })
-  const shot = box && box.width > 100
-    ? await page.screenshot({ clip: box })
-    : await page.screenshot()
-  const stats = await diffPct(page, baselineB64, shot.toString('base64'))
-  const ok = stats && stats.changed >= 3
-  if (!ok) failures += 1
-  rows.push(`${preset.id.padEnd(9)} ${ok ? 'drawn' : 'BLANK'}  changed ${stats ? stats.changed : '?'}%${errs.length ? ' · ' + errs[0].slice(0, 40) : ''}`)
-}
-await browser.close()
-rows.forEach((r) => console.log(' ', r))
-console.log(`\n${A.PRESETS.length - failures}/${A.PRESETS.length} presets render a machine`)
-if (failures || control.changed > 0) process.exitCode = 1
+  for (const preset of A.PRESETS) {
+    errors.length = 0
+    const brief = encodeURIComponent(JSON.stringify(preset.brief))
+    await page.goto(`http://127.0.0.1:${process.env.PORT || 18734}/preview.html?lastBrief=${brief}`)
+    await page.waitForFunction(() => window.measurement || (window.__rfGL && window.__rfGL !== 'ok'))
+    const result = await page.evaluate(() => window.measurement)
+    const ok = result?.coverage > 0.005 && result.control === 0 && !errors.length
+    console.log(preset.id, ok ? 'PASS' : 'FAIL', result, errors)
+    if (!ok) failures++
+  }
+} finally { await browser.close() }
+if (failures) process.exitCode = 1
