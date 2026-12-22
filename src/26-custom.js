@@ -199,6 +199,9 @@ function buildCustom(brief) {
   const specJoints = typeof brief.joints === 'string' ? (() => { try { return JSON.parse(brief.joints) } catch { return null } })() : brief.joints
   const nodes = Array.isArray(specNodes) ? specNodes.slice(0, 64) : []
   const jspec = Array.isArray(specJoints) ? specJoints.slice(0, 16) : []
+  if (specNodes?.length > 64 || specJoints?.length > 16) {
+    d.checks.push({ level: 'fail', msg: 'Custom design exceeds 64 nodes or 16 joints. Preview shows only the first 64 nodes and 16 joints.' })
+  }
   const warns = []
   const warn = (m) => { warns.push(m); if (warns.length <= 12) d.checks.push({ level: 'warn', msg: m }) }
 
@@ -239,12 +242,47 @@ function buildCustom(brief) {
     if (j.parent && !jids.has(j.parent)) { warn(`joint '${j.id}': parent '${j.parent}' does not exist — treated as base-mounted`); j.parent = null }
   }
 
+  // Resolve parent cycles before downstream kinematics walks the chain.
+  const byId = new Map(d.joints.map(j => [j.id, j]))
+  for (const joint of d.joints) {
+    const path = new Set()
+    let j = joint
+    while (j && j.parent) {
+      path.add(j.id)
+      if (path.has(j.parent)) {
+        d.checks.push({ level: 'fail', msg: `Joint cycle at '${j.id}' → '${j.parent}'. Preview disconnects this parent. Fix the chain before building.` })
+        j.parent = null
+        break
+      }
+      j = byId.get(j.parent)
+    }
+  }
+
   // ── nodes ────────────────────────────────────────────────────────────────
+  // Bound user-controlled loops before any profile checks, tessellation or
+  // export. Lathe cost grows with BOTH profile length and radial subdivision.
+  let remaining = 100000
   const nodeIds = new Set()
   nodes.forEach((raw, i) => {
     if (!raw || typeof raw !== 'object') return warn(`node ${i + 1}: not an object — skipped`)
+    const kind = specKind(raw)
+    const fail = reason => d.checks.push({ level: 'fail', msg: `Node ${i + 1} skipped — ${reason}.` })
+    const profile = raw.profile || raw.points || raw.outline
+    const points = Array.isArray(profile) ? profile.length : 0
+    if ((kind === 'lathe' || kind === 'prism') && points > 1024) return fail('profile exceeds 1024 points')
+    const segs = raw.segs == null ? CYL_SEGS : Number(raw.segs)
+    if (['cyl', 'cone', 'lathe'].includes(kind) && (!Number.isInteger(segs) || segs < 3 || segs > 1024))
+      return fail('use an integer segment count from 3 to 1024')
+    const teeth = Number(kind === 'gear' ? raw.z ?? raw.teeth : raw.teeth)
+    if ((kind === 'gear' || kind === 'rack') && teeth > 512) return fail('tooth count exceeds 512')
+    if (kind === 'bend' && !(Math.abs(Number(raw.arc ?? raw.deg ?? 90)) <= 360)) return fail('bend exceeds one turn')
+    const cost = kind === 'lathe' ? points * segs * 2 : kind === 'prism' ? points * 4
+      : kind === 'gear' ? 68 * Math.round(teeth) : kind === 'rack' ? 12 + 12 * Math.round(teeth)
+      : kind === 'cyl' || kind === 'cone' ? 4 * segs : 0
+    if (cost > remaining) return fail('custom tessellation budget exceeded. Reduce segments, profile points or teeth')
     const before = d.nodes.length
     specEmit(d, raw, i, warn)
+    if (d.nodes.length > before) remaining -= cost
     const last = d.nodes[d.nodes.length - 1]
     if (d.nodes.length > before && last && nodeIds.has(last.id)) warn(`node '${last.id}': duplicate id — exports name products by id`)
     if (d.nodes.length > before && last) nodeIds.add(last.id)

@@ -22,6 +22,10 @@ function newDesign(archetype, brief) {
     subtitle: '',
     nodes: [],
     joints: [],
+    // Every builder must be able to declare what drives each joint: the bench
+    // matches actuators to joints by label, and a machine that publishes none is
+    // unmeasurable rather than strong.
+    actuators: [],
     metrics: {},
     parts: [],
     notes: [],
@@ -351,9 +355,13 @@ function bend(d, id, R, r, deg, pos, rot, mat, extra) {
  * A revolute joint. `parent` defaults to the previously declared joint (a
  * serial chain); a branching machine passes it explicitly.
  */
-function joint(d, id, label, axis, pivot, min, max, parent) {
+function joint(d, id, label, axis, pivot, min, max, parent, restAngle) {
   const fallback = d.joints.length ? d.joints[d.joints.length - 1].id : null
-  d.joints.push({ id, label, axis, pivot, angle: 0, min, max, parent: parent === undefined ? fallback : parent })
+  // A joint's rest pose is a design decision, not always zero: a serial arm built
+  // flat out along +X stands with its centre of mass 55mm outside its own base
+  // plate, so the first thing the product told the user was "fails pre-print".
+  const angle = Number.isFinite(restAngle) ? restAngle : 0
+  d.joints.push({ id, label, axis, pivot, angle, min, max, parent: parent === undefined ? fallback : parent })
 }
 
 /**
@@ -512,6 +520,15 @@ function servoBody(d, prefix, pos, axis, partKey, joint, hornJoint, opts) {
   rbox(d, `${prefix}-case`, sizeFor(L), at(-(caseH / 2 + 4)), 2.2, 'servo', o)
   box(d, `${prefix}-ear-a`, earSize, at(-3), 'servo', o)
   box(d, `${prefix}-ear-b`, earSize, at(-(caseH + 5)), 'servo', o)
+  // Rear cover and recessed fastener heads on the mounting flange.
+  const along = a === 'x' ? 1 : 0
+  const across = a === 'z' ? 1 : 2
+  for (const side of [-1, 1]) for (const edge of [-1, 1]) {
+    const head = at(-(caseH + 6.9))
+    head[along] += side * (L / 2 - 3)
+    head[across] += edge * (W / 2 - 3)
+    cyl(d, `${prefix}-cap-${side}-${edge}`, 1.55, 1.2, head, a, 'steel', { ...o, segs: 6 })
+  }
   cyl(d, `${prefix}-spline`, 3, 4, at(1), a, 'steel', ho)
   cyl(d, `${prefix}-horn`, 11, 2.5, at(4), a, 'accent', ho)
 }
@@ -540,6 +557,12 @@ function beltStageY(d, o) {
   // motor side: pinion on the servo shaft — yaws with the base, never pitches
   gear(d, `${prefix}-belt-pinion`, gm, pin, 8, [px, by, pzD], 'y', 'metal', { joint: servoJoint })
   servoBody(d, `${prefix}-servo`, [px, by - 6, pzD], 'y', servoKey, servoJoint, servoJoint)
+
+  // The drive and output bearings share a backing plate. Keep the carrier
+  // on the upstream link when the driven gear turns.
+  rbox(d, `${prefix}-carrier`, [28, 4, CD + 21], [px, by + 7, pz - CD/2], 1.8, 'steel', { joint: servoJoint })
+  ring(d, `${prefix}-pulley-face`, RoN * .79, RoN * .64, 1.6, [px, by - 4.8, pz], 'y', 'steel', { joint: outJoint })
+  cyl(d, `${prefix}-shaft-end`, 4.5, 2, [px, by - 7, pz], 'y', 'steel', { joint: outJoint, segs: 6 })
 
   // belt runs: external tangents between the two belt-path circles
   const dr = RoN - RoD

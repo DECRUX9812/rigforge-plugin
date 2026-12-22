@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Design, pose, check and export mechanical assemblies offline in RigForge Studio.">
+<title>RigForge Studio</title>
+<style>/* styles */</style></head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M2 9 16 1 30 9 24 12.5 16 8 8 12.5V24L2 20.5ZM10 14 16 10.5 22 14 16 17.5ZM30 11.5V21L24 24.5V22L16 27 10 23.5V16.5L16 20Z"/></svg>RigForge</div>
+  <button id="library" class="project"><i data-icon="folder"></i><span id="project">Pick &amp; place arm</span><i data-icon="chevron-down"></i></button>
+  <nav><button data-mode="design" aria-pressed="true">Design</button><button data-mode="inspect">Inspect</button><button data-mode="build">Build</button></nav>
+  <div class="actions"><button id="source" title="Assembly JSON"><i data-icon="braces"></i><span>Assembly JSON</span></button><button id="export" class="primary"><i data-icon="download"></i>Export</button></div>
+</header>
+<main>
+  <aside id="left">
+    <div class="heading"><h2>Assembly</h2><button id="new" title="New design" aria-label="New design"><i data-icon="plus"></i></button></div>
+    <label class="search"><i data-icon="search"></i><input type="search" id="search" aria-label="Filter parts" placeholder="Filter parts"></label>
+    <section id="tree"></section>
+    <button id="catalog"><i data-icon="component"></i>Component libraries</button>
+    <button id="browse"><i data-icon="layout-grid"></i>Machine library<i data-icon="chevron-right"></i></button>
+  </aside>
+  <section id="stage" aria-label="3D workspace">
+    <div id="viewbar">
+      <button data-view="iso" title="Isometric"><i data-icon="box"></i>Iso</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button>
+    </div>
+    <div id="tools"><button data-view="iso" title="Fit assembly" aria-label="Fit assembly"><i data-icon="scan"></i></button><button data-tool="grid" aria-pressed="true" title="Grid" aria-label="Grid"><i data-icon="grid-3x3"></i></button><button data-tool="wire" aria-pressed="false" title="Wireframe" aria-label="Wireframe"><i data-icon="pentagon"></i></button><button data-tool="explode" aria-pressed="false" title="Exploded view" aria-label="Exploded view"><i data-icon="layers"></i></button></div>
+    <div id="message" role="status">Preparing the assembly…</div>
+    <form id="prompt"><i data-icon="terminal"></i><input id="brief" aria-label="Describe a machine" placeholder="Describe a machine to build…" required maxlength="500"><button class="primary" aria-label="Build description"><i data-icon="arrow-up"></i></button></form>
+  </section>
+  <aside id="right"><section id="panel"></section></aside>
+</main>
+<footer><button id="partsToggle"><i data-icon="panel-left"></i>Parts</button><span id="dims"></span><span id="count"></span><span id="state" role="status"></span><button id="panelToggle">Properties<i data-icon="panel-right"></i></button></footer>
+<dialog id="modal"><div class="heading"><h2 id="modalTitle"></h2><button id="close" aria-label="Close"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<noscript>RigForge needs JavaScript to calculate and display a machine. Enable it and reopen this file.</noscript>
+<script>/* application */</script>
+</body></html>

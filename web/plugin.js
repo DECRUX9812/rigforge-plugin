@@ -30,7 +30,16 @@ import { jsx } from 'react/jsx-runtime'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const ROUTE = '/rigforge'
+
 const G = 9.80665
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+
+function slug(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'build'
+}
 
 // ── the parts engine ────────────────────────────────────────────────────────
 // A real, small catalogue. Every entry carries the numbers the sizing maths
@@ -309,6 +318,62 @@ const PARTS = {
     dims: [70, 35, 14], conn: 'XT30 + JST-XH balance', sku: '2S 1000mAh 30C LiPo XT30', src: 'amzn',
     note: 'Light and punchy. Needs a proper balance charger and a LiPo bag.',
   },
+  motor2207: {
+    name: '2207 2450KV brushless motor',
+    cat: 'actuator', price: 14, mass: 32, volts: 14.8, stallNm: 1.10, kv: 2450,
+    dims: [28, 28, 32], shaft: 'Ø5mm M5 prop thread', mount: '16×16mm or 19×19mm',
+    sku: '2207 2450KV 3-6S brushless', src: 'amzn',
+    note: 'The 5-inch class standard. One per corner, and they all have to be the same.',
+  },
+  motor2806: {
+    name: '2806.5 1300KV brushless motor',
+    cat: 'actuator', price: 26, mass: 48, volts: 22.2, stallNm: 1.30, kv: 1300,
+    dims: [34, 34, 34], shaft: 'Ø5mm', mount: '19×19mm',
+    sku: '2806.5 1300KV 6S', src: 'amzn',
+    note: 'The 7-inch long-range class: more disk, less revs, quieter.',
+  },
+  prop5: {
+    name: '5×4.3 3-blade propeller set',
+    cat: 'mech', price: 3, mass: 16, volts: 0,
+    dims: [127, 127, 8], shaft: 'M5', mount: 'press on the motor bell',
+    sku: '5043 tri-blade CW/CCW set', src: 'amzn',
+    note: 'Two CW, two CCW. Fit them the wrong way and the quad flips on arm.',
+  },
+  prop7: {
+    name: '7×3.5 3-blade propeller set',
+    cat: 'mech', price: 5, mass: 26, volts: 0,
+    dims: [178, 178, 9], shaft: 'M5', mount: 'press on the motor bell',
+    sku: '7035 tri-blade CW/CCW set', src: 'amzn',
+    note: 'Longer blades at lower revs: more efficient hover, slower top end.',
+  },
+  esc4in1: {
+    name: '4-in-1 45A BLHeli_S ESC',
+    cat: 'driver', price: 34, mass: 14, volts: 22.2, curr: { idle: 0.1, typ: 1.5, peak: 180 },
+    dims: [36, 36, 8], conn: 'solder pads, 4× motor + XT60 input',
+    sku: '45A 4-in-1 ESC 2-6S 30.5×30.5', src: 'amzn',
+    note: 'One board for four motors. Mount it under the flight controller, airflow across it.',
+  },
+  fc405: {
+    name: 'F405 flight controller',
+    cat: 'mcu', price: 42, mass: 9, volts: 5, curr: { idle: 0.12, typ: 0.35, peak: 0.8 },
+    dims: [36, 36, 8], pins: 12, conn: '30.5×30.5 stack, 8 motor/servo outputs',
+    sku: 'F405 V3 flight controller', src: 'amzn',
+    note: 'Runs the loop at 8kHz and the PID loop you will spend a weekend tuning.',
+  },
+  lipo4s: {
+    name: 'LiPo 4S 1500mAh 100C',
+    cat: 'battery', price: 30, mass: 190, volts: 14.8, mah: 1500, maxA: 150,
+    dims: [75, 35, 30], conn: 'XT60 + JST-XH balance',
+    sku: '4S 1500mAh 100C LiPo XT60', src: 'amzn',
+    note: 'Short, hot flights. Land at 3.5V/cell or the pack puffs.',
+  },
+  lipo6s: {
+    name: 'LiPo 6S 1300mAh 100C',
+    cat: 'battery', price: 38, mass: 210, volts: 22.2, mah: 1300, maxA: 130,
+    dims: [78, 38, 32], conn: 'XT60 + JST-XH balance',
+    sku: '6S 1300mAh 100C LiPo XT60', src: 'amzn',
+    note: 'Long range builds run 6S: less current for the same watts, cooler ESC.',
+  },
   lipo3s: {
     name: 'LiPo 3S 2200mAh 30C',
     cat: 'battery', price: 25, mass: 180, volts: 11.1, mah: 2200, maxA: 40,
@@ -555,6 +620,11 @@ const PARTS = {
     conn: 'power runs to ~7A', sku: '18AWG silicone wire red black', src: 'amzn',
     note: 'The motor-rail wire. 22AWG on a 4A rail is a heater, not a wire.',
   },
+  clamp_m6: {
+    name: 'Bench clamp, M6 (steel)', cat: 'mech', price: 2.4, mass: 38, volts: 0,
+    conn: 'M6 T-bolt, 12mm slot', sku: 'M6 hold-down clamp set', src: 'amzn',
+    note: 'A bench arm is not free-standing: it bolts to the table. Two of these carry the overturning moment at full extension.',
+  },
   extlead_300: {
     name: 'Servo extension lead 300mm (JR)', cat: 'mech', price: 2, mass: 12, volts: 0,
     conn: 'JR 3-pin extension', sku: 'servo extension cable 300mm JR', src: 'ali',
@@ -684,6 +754,10 @@ function newDesign(archetype, brief) {
     subtitle: '',
     nodes: [],
     joints: [],
+    // Every builder must be able to declare what drives each joint: the bench
+    // matches actuators to joints by label, and a machine that publishes none is
+    // unmeasurable rather than strong.
+    actuators: [],
     metrics: {},
     parts: [],
     notes: [],
@@ -1013,9 +1087,13 @@ function bend(d, id, R, r, deg, pos, rot, mat, extra) {
  * A revolute joint. `parent` defaults to the previously declared joint (a
  * serial chain); a branching machine passes it explicitly.
  */
-function joint(d, id, label, axis, pivot, min, max, parent) {
+function joint(d, id, label, axis, pivot, min, max, parent, restAngle) {
   const fallback = d.joints.length ? d.joints[d.joints.length - 1].id : null
-  d.joints.push({ id, label, axis, pivot, angle: 0, min, max, parent: parent === undefined ? fallback : parent })
+  // A joint's rest pose is a design decision, not always zero: a serial arm built
+  // flat out along +X stands with its centre of mass 55mm outside its own base
+  // plate, so the first thing the product told the user was "fails pre-print".
+  const angle = Number.isFinite(restAngle) ? restAngle : 0
+  d.joints.push({ id, label, axis, pivot, angle, min, max, parent: parent === undefined ? fallback : parent })
 }
 
 /**
@@ -1174,6 +1252,15 @@ function servoBody(d, prefix, pos, axis, partKey, joint, hornJoint, opts) {
   rbox(d, `${prefix}-case`, sizeFor(L), at(-(caseH / 2 + 4)), 2.2, 'servo', o)
   box(d, `${prefix}-ear-a`, earSize, at(-3), 'servo', o)
   box(d, `${prefix}-ear-b`, earSize, at(-(caseH + 5)), 'servo', o)
+  // Rear cover and recessed fastener heads on the mounting flange.
+  const along = a === 'x' ? 1 : 0
+  const across = a === 'z' ? 1 : 2
+  for (const side of [-1, 1]) for (const edge of [-1, 1]) {
+    const head = at(-(caseH + 6.9))
+    head[along] += side * (L / 2 - 3)
+    head[across] += edge * (W / 2 - 3)
+    cyl(d, `${prefix}-cap-${side}-${edge}`, 1.55, 1.2, head, a, 'steel', { ...o, segs: 6 })
+  }
   cyl(d, `${prefix}-spline`, 3, 4, at(1), a, 'steel', ho)
   cyl(d, `${prefix}-horn`, 11, 2.5, at(4), a, 'accent', ho)
 }
@@ -1202,6 +1289,12 @@ function beltStageY(d, o) {
   // motor side: pinion on the servo shaft — yaws with the base, never pitches
   gear(d, `${prefix}-belt-pinion`, gm, pin, 8, [px, by, pzD], 'y', 'metal', { joint: servoJoint })
   servoBody(d, `${prefix}-servo`, [px, by - 6, pzD], 'y', servoKey, servoJoint, servoJoint)
+
+  // The drive and output bearings share a backing plate. Keep the carrier
+  // on the upstream link when the driven gear turns.
+  rbox(d, `${prefix}-carrier`, [28, 4, CD + 21], [px, by + 7, pz - CD/2], 1.8, 'steel', { joint: servoJoint })
+  ring(d, `${prefix}-pulley-face`, RoN * .79, RoN * .64, 1.6, [px, by - 4.8, pz], 'y', 'steel', { joint: outJoint })
+  cyl(d, `${prefix}-shaft-end`, 4.5, 2, [px, by - 7, pz], 'y', 'steel', { joint: outJoint, segs: 6 })
 
   // belt runs: external tangents between the two belt-path circles
   const dr = RoN - RoD
@@ -1305,7 +1398,10 @@ function buildArm(brief) {
   const mFore = linkMass(L2)
   const mWrist = linkMass(dof >= 4 ? L3 : 0) + 60 // hub + servo hardware
   const mTool = 90 + payload * 1000 * 0.12 // gripper + gripped inertia
-  const mPayload = payload
+  // torqueOf() works in GRAMS (the link masses are grams); payloadKg is kg. This
+  // was `const mPayload = payload`, so every payload term was 1000x too small and
+  // the servos were sized as if the arm lifted nothing.
+  const mPayload = payload * 1000
 
   const at = (m, dist) => ({ m, dist })
   // Shoulder sees the whole arm at full extension; elbow sees everything past it.
@@ -1349,7 +1445,11 @@ function buildArm(brief) {
           msg: `${label}: needs ${fmt(need, 1)} N·m at full extension — that is ${ratio}:1 beyond ${PARTS[top].name}. This is a stepper/harmonic-drive machine: use NEMA17 + 5:1 or cut reach/payload.`,
         })
         addPart(d, servo, 1, label)
-        return { servo, ratio: 0 }
+        // ratio 0 made `effective` zero, and a joint with zero stall torque reads
+        // downstream as "no stall" — the joint then never heats, never sags and
+        // never reports the shortfall the fail check above just described. Report
+        // the real hardware: it is under-torqued, and that is the point.
+        return { servo, ratio: 1 }
       }
       addPart(d, 'gt2_kit', 1, `${label} ${ratio}:1 belt reduction`)
       d.notes.push(`${label} uses a ${ratio}:1 GT2 belt stage — ${PARTS[servo].name} alone gives ${fmt(PARTS[servo].torque, 2)} N·m, ${fmt(PARTS[servo].torque * ratio, 2)} N·m at the joint.`)
@@ -1358,6 +1458,13 @@ function buildArm(brief) {
     addPart(d, servo, 1, label)
     return { servo, ratio }
   }
+
+  // A 420mm serial arm on a 150mm base cannot stand on its own: at full
+  // extension its centre of mass sits outside the plate. Real ones are bolted
+  // down, so the clamps are part of the machine and the bench test asks whether
+  // the base lifts, not whether the arm balances like a rover.
+  d.fixedBase = true
+  addPart(d, 'clamp_m6', 2, 'bench clamps — carries the overturning moment')
 
   d.actuators = []
   const sized = (label, need, key) => {
@@ -1411,9 +1518,9 @@ function buildArm(brief) {
   bearing(d, 'shoulder-race', [0, ARM_SEG.w / 2 + 6, baseH], 'y', 22, 8, 7, { joint: 'yaw' })
   bolt(d, 'shoulder-bolt', [0, ARM_SEG.w / 2 + 13, baseH], 'y', 10, { joint: 'yaw' })
 
-  joint(d, 'shoulder', 'Shoulder pitch', 'y', [0, 0, baseH], -85, 85)
+  joint(d, 'shoulder', 'Shoulder pitch', 'y', [0, 0, baseH], -85, 85, undefined, 30)
 
-  box(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 'shell', { joint: 'shoulder', print: true })
+  rbox(d, 'upper-arm', [L1, ARM_SEG.w, ARM_SEG.h], [L1 / 2, 0, baseH], 2, 'shell', { joint: 'shoulder', print: true })
   for (const sy of [-1, 1]) {
     box(d, `upper-rib-${sy}`, [L1 * 0.86, 4, ARM_SEG.h * 0.42], [L1 / 2, sy * (ARM_SEG.w / 2 + 2), baseH + 2], 'accent', { joint: 'shoulder', print: true })
   }
@@ -1426,9 +1533,9 @@ function buildArm(brief) {
   bearing(d, 'elbow-race', [L1, ARM_SEG.w / 2 + 5, baseH], 'y', 22, 8, 7, { joint: 'shoulder' })
   bolt(d, 'elbow-bolt', [L1, ARM_SEG.w / 2 + 11, baseH], 'y', 10, { joint: 'shoulder' })
 
-  joint(d, 'elbow', 'Elbow pitch', 'y', [L1, 0, baseH], -140, 140)
+  joint(d, 'elbow', 'Elbow pitch', 'y', [L1, 0, baseH], -140, 140, undefined, -55)
 
-  box(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 'shell', { joint: 'elbow', print: true })
+  rbox(d, 'forearm', [L2, ARM_SEG.w - 6, ARM_SEG.h - 4], [L1 + L2 / 2, 0, baseH], 2, 'shell', { joint: 'elbow', print: true })
   for (const sy of [-1, 1]) {
     box(d, `fore-rib-${sy}`, [L2 * 0.84, 4, (ARM_SEG.h - 4) * 0.4], [L1 + L2 / 2, sy * (ARM_SEG.w / 2 - 1), baseH + 1], 'accent', { joint: 'elbow', print: true })
   }
@@ -1441,7 +1548,7 @@ function buildArm(brief) {
   if (dof >= 4) {
     cyl(d, 'wrist-hub', 15, ARM_SEG.w, [wristX, 0, baseH], 'y', 'metal', { joint: chain })
     if (ratioOf('Wrist pitch') > 1) {
-      beltStageY(d, { prefix: 'wrist', pivot: [wristX, 0, baseH], ratio: ratioOf('Wrist pitch'), servoKey: svc('wrist', 'mg90s'), servoJoint: chain, outJoint: 'wrist-pitch', beltY: -33 })
+      beltStageY(d, { prefix: 'wrist-pitch', pivot: [wristX, 0, baseH], ratio: ratioOf('Wrist pitch'), servoKey: svc('wrist', 'mg90s'), servoJoint: chain, outJoint: 'wrist-pitch', beltY: -33 })
     } else {
       servoBody(d, 'wrist-servo', [wristX, -ARM_SEG.w / 2 + 2, baseH], 'y', svc('wrist', 'mg90s'), chain, 'wrist-pitch')
     }
@@ -1692,7 +1799,203 @@ function buildRover(brief) {
     motor,
     battery,
   })
+  // The camera head pans on a real servo that is already in the BOM; without the
+  // actuator row the pan joint has no torque and no part name downstream.
+  d.actuators = (d.joints || []).map((j) => ({
+    label: j.label, need: 0, servo: 'mg90s', ratio: 1, effective: PARTS.mg90s.torque,
+  }))
+
   return d
+}
+
+// ── drone: disk loading, thrust and hover time ──────────────────────────────
+// A quadcopter is not a robot with wheels: every gram is either thrust margin or
+// flight time, and the two trade against each other. The geometry here is the
+// easy part (four arms, four motors, four props). The interesting part is the
+// arithmetic in droneReport(): how much lift four discs of this size actually
+// make, at what throttle it hovers, and how many minutes that buys on the pack.
+
+const DRONE_AIR_RHO = 1.225 // kg/m³ at sea level, 15°C
+const DRONE_PROP_SLIP = 0.72 // real exit velocity is ~72% of geometric pitch speed
+const DRONE_FOM = 0.55 // figure of merit: motor + ESC + prop, lumped
+// Stall torque per 32g motor class, calibrated so a 2207 on 4S with a 5x4.3
+// tri-blade lands on the published ~1.2kg of static thrust per motor. Every
+// other prop and pack then follows from the same two equations instead of a
+// per-size lookup nobody could check.
+const DRONE_TAU_REF = 1.10 // N·m at 32g
+
+/**
+ * Momentum theory, no fudge factors beyond the two constants above.
+ *   thrust  T = ½·ρ·A·v²        (v = exit velocity through the disc)
+ *   power   P = T^1.5 / √(2ρA)   (ideal induced power)
+ * Everything the product claims about a quad comes out of those two lines, so a
+ * design that says 12 minutes has 12 minutes of arithmetic behind it.
+ */
+function droneReport(params, massG) {
+  const D = params.propMm / 1000
+  const A = (Math.PI * D * D) / 4
+  const pitch = D * 0.86
+  const vPack = params.cells * 3.7 * 0.9
+  const omega0 = (params.kv * vPack * 2 * Math.PI) / 60 // rad/s, no-load
+
+  // Thrust coefficient from momentum theory: T = cT·ω², because the exit
+  // velocity is pitch·ω/2π.
+  const vPerRad = (pitch * DRONE_PROP_SLIP) / (2 * Math.PI)
+  const cT = 0.5 * DRONE_AIR_RHO * A * vPerRad * vPerRad
+
+  // Prop drag torque from the induced power: P = T^1.5/√(2ρA), τ = P/ω.
+  const kp = Math.pow(cT, 1.5) / (DRONE_FOM * Math.sqrt(2 * DRONE_AIR_RHO * A))
+
+  // The operating point is where the motor's falling torque meets the prop's
+  // rising drag: τs(1 − ω/ω0) = kp·ω². This is the whole fix: the old model ran
+  // the disc at geometric pitch speed, which assumes the motor is never loaded
+  // and made big props look free.
+  // Stall torque is a property of the motor, not of its mass. Scaling by grams
+  // made a 2806 look like a 2207 with more copper — it is a different motor with
+  // a different torque curve, and the 7-inch class came out 40% optimistic.
+  const tauStall = params.stallNm > 0 ? params.stallNm : DRONE_TAU_REF * (params.motorMassG / 32)
+  const a = kp
+  const b = tauStall / omega0
+  const c = -tauStall
+  const omega = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a) // rad/s at the operating point
+  const rpm = (omega * 60) / (2 * Math.PI)
+
+  const vExit = (omega / (2 * Math.PI)) * pitch * DRONE_PROP_SLIP
+  const tOne = cT * omega * omega // N
+  const thrustG = (4 * tOne * 1000) / 9.81
+  const massKg = Math.max(0.001, massG / 1000)
+  const weightN = massKg * 9.81
+  // hover: each motor carries a quarter of the weight
+  const tHover = weightN / 4
+  const vHover = Math.sqrt((2 * tHover) / (DRONE_AIR_RHO * A))
+  const pHover = Math.pow(tHover, 1.5) / Math.sqrt(2 * DRONE_AIR_RHO * A) // W, ideal, per motor
+  const pElec = (4 * pHover) / DRONE_FOM
+  const amps = pElec / vPack
+  const minutes = ((params.mah / 1000) * 0.8 * 60) / amps
+  return {
+    propMm: params.propMm,
+    diskAreaM2: A,
+    omega,
+    vExit,
+    thrustG,
+    tOneN: tOne,
+    twr: thrustG / massG,
+    hoverThrottle: Math.min(1, vHover / Math.max(vExit, 1e-6)),
+    hoverAmps: amps,
+    hoverWatts: pElec,
+    minutes,
+    rpm,
+    tipSpeed: Math.PI * D * (rpm / 60),
+  }
+}
+
+function buildDrone(brief) {
+  const d = newDesign('drone', brief)
+  // the prop size is the whole design: 5" and 7" are different machines, not a
+  // style choice. Take it from propMm, else from the reach slider the UI shows.
+  // DEFAULT_BRIEF carries reachMm 450, so taking reach as the prop size turned
+  // every default drone into a 7-inch machine. Only a reach that could plausibly
+  // BE a prop diameter is read as one.
+  const reach = brief.reachMm
+  const wanted = brief.propMm || (reach && reach >= 90 && reach <= 220 ? reach : 127)
+  const propKey = wanted >= 160 ? 'prop7' : 'prop5'
+  const propMm = propKey === 'prop7' ? 178 : 127
+  const motorKey = propKey === 'prop7' ? 'motor2806' : 'motor2207'
+  const kv = propKey === 'prop7' ? 1300 : 2450
+  const battKey = brief.battery === 'lipo6s' ? 'lipo6s' : propKey === 'prop7' ? 'lipo6s' : 'lipo4s'
+  const batt = PARTS[battKey]
+  const cells = Math.round(batt.volts / 3.7)
+
+  // motor diagonal: a 5" quad carries props that just clear each other, so the
+  // diagonal is the prop diameter plus a margin — 1.78× is the real-world ratio
+  const diagonal = clamp(Math.round(propMm * 1.78), 160, 900)
+  const armLen = Math.round(diagonal / 2 - 18)
+  const core = Math.round(diagonal * 0.42)
+  const payload = clampPayload(d, brief.payloadKg || 0, 0, 6)
+
+  d.title = `${propMm}mm ${propKey === 'prop7' ? '7' : '5'}-inch quad`
+  d.subtitle = `${diagonal}mm motor diagonal · ${batt.name.split(' ').slice(0, 2).join(' ')} · ${payload}kg payload`
+  d.metrics = {}
+
+  const zArm = 6
+  const zTop = 20
+
+  // ── plates and arms: the frame, printed ───────────────────────────────────
+  splitBox(d, 'plate-bottom', [core, core, 3], [0, 0, 3], 2, 'shell', 256, { print: true })
+  splitBox(d, 'plate-top', [Math.round(core * 0.72), Math.round(core * 0.72), 3], [0, 0, zTop], 2, 'shell', 256, { print: true })
+  for (let i = 0; i < 4; i += 1) {
+    const ang = (Math.PI / 4) + (i * Math.PI) / 2
+    const cx = Math.cos(ang)
+    const sy = Math.sin(ang)
+    const mid = armLen / 2 + 10
+    box(d, `arm-${i}`, [armLen, 14, 5], [cx * mid, sy * mid, zArm], 'shell', {
+      print: true,
+      rot: [0, 0, ang],
+    })
+    // motor mount pad, slightly wider than the arm so the bolts have material
+    cyl(d, `arm-pad-${i}`, 13, 4, [cx * (armLen + 12), sy * (armLen + 12), zArm + 2], 'z', 'shell', { print: true })
+
+    // motor: stator can + bell, then the prop on top of the bell
+    const mx = cx * (armLen + 12)
+    const my = sy * (armLen + 12)
+    cyl(d, `${nameOf(i)}-motor`, 13.5, 26, [mx, my, zArm + 15], 'z', 'metal')
+    cyl(d, `${nameOf(i)}-bell`, 14.5, 10, [mx, my, zArm + 30], 'z', 'steel')
+    // Rotors spin opposite their diagonal partner — that is how a quad yaws, and
+    // getting it wrong is why a first build flips on arm.
+    const dir = i === 0 || i === 3 ? 1 : -1
+    cyl(d, `${nameOf(i)}-hub`, 5, 5, [mx, my, zArm + 36], 'z', 'accent', { rotor: { dir, centre: [mx, my, zArm + 36] } })
+    for (let b = 0; b < 3; b += 1) {
+      const ba = (b * 2 * Math.PI) / 3
+      // a blade: length from the hub, thin, pitched a few degrees out of flat
+      box(d, `${nameOf(i)}-blade-${b}`, [propMm * 0.46, 11, 1.6],
+        [mx + Math.cos(ba) * propMm * 0.24, my + Math.sin(ba) * propMm * 0.24, zArm + 37],
+        'rubber', { rot: [0.18, 0, ba], rotor: { dir, centre: [mx, my, zArm + 36] } })
+    }
+    // leg: the frame has to stand on something
+    cyl(d, `leg-${i}`, 4.5, 22, [cx * (core / 2 - 6), sy * (core / 2 - 6), -8], 'z', 'shell', { print: true })
+  }
+
+  // ── the stack: ESC under the flight controller, both on the 30.5 grid ─────
+  elec(d, 'esc', 'esc4in1', [0, 0, zArm + 6], null)
+  elec(d, 'fc', 'fc405', [0, 0, zArm + 14], null)
+  box(d, 'stack-standoff-a', [3, 3, 8], [15, 15, zArm + 10], 'steel')
+  box(d, 'stack-standoff-b', [3, 3, 8], [-15, -15, zArm + 10], 'steel')
+
+  // ── battery on top, strapped, with the camera out front ───────────────────
+  const bd = PARTS[battKey].dims
+  box(d, 'battery', [bd[0], bd[1], bd[2]], [0, Math.round(core * 0.06), zTop + 3 + bd[2] / 2], 'pcb')
+  // the pack is held by straps, and a pack without straps is a pack that leaves
+  // the frame on the first punch-out
+  for (const s of [-1, 1]) {
+    box(d, `strap-${s > 0 ? 'a' : 'b'}`, [11, bd[1] + 10, 3],
+      [s * Math.round(bd[0] * 0.26), Math.round(core * 0.06), zTop + 3 + bd[2] + 1.5], 'accent')
+  }
+  box(d, 'strap-lock', [16, 6, 6], [0, Math.round(core * 0.06) - bd[1] / 2 - 4, zTop + 3 + bd[2] + 1], 'pcb')
+  box(d, 'cam-bracket', [26, 8, 22], [core * 0.42, 0, zTop + 4], 'shell', { print: true, rot: [0.5, 0, 0] })
+  elec(d, 'cam', 'ov2640', [Math.round(core * 0.46), 0, zTop + 14], [0, 2, 1])
+  cyl(d, 'antenna', 1.4, 46, [0, -Math.round(core * 0.34), zTop + 26], 'z', 'steel')
+  cyl(d, 'antenna-tip', 3.2, 6, [0, -Math.round(core * 0.34), zTop + 48], 'z', 'accent')
+
+  // ── what you buy ─────────────────────────────────────────────────────────
+  addPart(d, motorKey, 4, 'Drive')
+  addPart(d, propKey, 4, 'Lift')
+  addPart(d, 'esc4in1', 1, 'Drive')
+  addPart(d, 'fc405', 1, 'Flight control')
+  addPart(d, battKey, 1, 'Power')
+  addPart(d, 'ov2640', 1, 'FPV')
+  addPart(d, 'xt60', 1, 'Power')
+  addPart(d, 'm3_screws', 16, 'Frame')
+
+  d.drone = {
+    propMm, kv, cells, mah: batt.mah, motors: 4, propKey, motorKey, battery: battKey, payloadKg: payload,
+    motorMassG: (PARTS[motorKey] && PARTS[motorKey].mass) || 32,
+    stallNm: (PARTS[motorKey] && PARTS[motorKey].stallNm) || DRONE_TAU_REF,
+  }
+  return d
+}
+
+function nameOf(i) {
+  return ['prop-fl', 'prop-fr', 'prop-rr', 'prop-rl'][i] || `prop-${i}`
 }
 
 // ── quadruped: the machine everyone wants and nobody budgets for ────────────
@@ -1789,6 +2092,13 @@ function buildQuadruped(brief) {
   if (peakAll > PARTS.pack3s.maxA * 3) {
     d.checks.push({ level: 'warn', msg: `All-stall current is ${fmt(peakAll, 1)}A; the pack cannot do that. Firmware must stagger leg lifts.` })
   }
+
+  // The bench matches actuators to joints by label. The quadruped published none,
+  // so its torque margins came back empty — which the lift test used to read as
+  // "infinitely strong". One row per joint, sized by the same worst-phase need.
+  d.actuators = (d.joints || []).map((j) => ({
+    label: j.label, need: reqFoot, servo: servoKey, ratio: 1, effective: servo.torque,
+  }))
 
   Object.assign(d.metrics, {
     joints: 12,
@@ -1959,6 +2269,11 @@ function buildGripper(brief) {
     { label: 'Hold capacity', value: `${fmt(gripMass, 1)} kg`, limit: `${payload} kg brief`, ok: gripMass >= payload },
     { label: 'Jaw travel', value: `${fmt(Math.max(8, travel), 0)} mm/side`, limit: 'stroke > obj/2', ok: null },
   ]
+  // The jaw is driven by the servo already priced in the BOM; publish the link so
+  // the jaw joint carries a stall torque instead of zero.
+  d.actuators = (d.joints || []).map((jj) => ({
+    label: jj.label, need: 0, servo, ratio: 1, effective: PARTS[servo].torque,
+  }))
   return d
 }
 
@@ -2180,6 +2495,9 @@ function buildFullRobot(brief) {
   pick('Wrist roll', need.roll)
   pick('Gripper', need.grip)
   d.actuators = stairs
+  // The head pan is already in the BOM (mg90s ×1, role "head pan") but had no
+  // actuator row, so its joint carried no torque and no part name downstream.
+  d.actuators.push({ label: 'Head pan', need: 0, servo: 'mg90s', ratio: 1, effective: PARTS.mg90s.torque })
   const stepOf = (label) => stairs.find((s) => s.label === label) || { servo: 'ds3225', ratio: 1 }
 
   // ── arm ─────────────────────────────────────────────────────────────────
@@ -2617,9 +2935,24 @@ function buildHumanoid(brief) {
     actuatorCost,
     printedG: printedKg * 1000,
   })
-  d.actuators = Object.entries(need).map(([label, want]) => ({
-    label, need: want, servo: jointServo, ratio: 1, effective: PARTS[jointServo].torque,
-  }))
+  // One actuator per JOINT, not per joint *category*. The bench matches actuators
+  // to joints by label, so four category rows ('Ankle', 'Knee', 'Hip',
+  // 'Shoulder') matched none of the 23 real joints — torque margins came back
+  // empty, and an empty list reads as "infinitely strong" upstream. The humanoid
+  // was therefore certified as able to lift any payload.
+  const categoryOf = (j) => {
+    const id = String(j.id).toLowerCase()
+    if (id.includes('ankle')) return 'Ankle'
+    if (id.includes('knee')) return 'Knee'
+    if (id.includes('hip')) return 'Hip'
+    if (/shoulder|elbow|wrist/.test(id)) return 'Shoulder'
+    return null
+  }
+  d.actuators = (d.joints || []).map((j) => {
+    const cat = categoryOf(j)
+    const want = cat ? need[cat] : 0
+    return { label: j.label, category: cat, need: want, servo: jointServo, ratio: 1, effective: PARTS[jointServo].torque }
+  })
   return d
 }
 
@@ -2903,6 +3236,9 @@ function buildCustom(brief) {
   const specJoints = typeof brief.joints === 'string' ? (() => { try { return JSON.parse(brief.joints) } catch { return null } })() : brief.joints
   const nodes = Array.isArray(specNodes) ? specNodes.slice(0, 64) : []
   const jspec = Array.isArray(specJoints) ? specJoints.slice(0, 16) : []
+  if (specNodes?.length > 64 || specJoints?.length > 16) {
+    d.checks.push({ level: 'fail', msg: 'Custom design exceeds 64 nodes or 16 joints. Preview shows only the first 64 nodes and 16 joints.' })
+  }
   const warns = []
   const warn = (m) => { warns.push(m); if (warns.length <= 12) d.checks.push({ level: 'warn', msg: m }) }
 
@@ -2943,12 +3279,47 @@ function buildCustom(brief) {
     if (j.parent && !jids.has(j.parent)) { warn(`joint '${j.id}': parent '${j.parent}' does not exist — treated as base-mounted`); j.parent = null }
   }
 
+  // Resolve parent cycles before downstream kinematics walks the chain.
+  const byId = new Map(d.joints.map(j => [j.id, j]))
+  for (const joint of d.joints) {
+    const path = new Set()
+    let j = joint
+    while (j && j.parent) {
+      path.add(j.id)
+      if (path.has(j.parent)) {
+        d.checks.push({ level: 'fail', msg: `Joint cycle at '${j.id}' → '${j.parent}'. Preview disconnects this parent. Fix the chain before building.` })
+        j.parent = null
+        break
+      }
+      j = byId.get(j.parent)
+    }
+  }
+
   // ── nodes ────────────────────────────────────────────────────────────────
+  // Bound user-controlled loops before any profile checks, tessellation or
+  // export. Lathe cost grows with BOTH profile length and radial subdivision.
+  let remaining = 100000
   const nodeIds = new Set()
   nodes.forEach((raw, i) => {
     if (!raw || typeof raw !== 'object') return warn(`node ${i + 1}: not an object — skipped`)
+    const kind = specKind(raw)
+    const fail = reason => d.checks.push({ level: 'fail', msg: `Node ${i + 1} skipped — ${reason}.` })
+    const profile = raw.profile || raw.points || raw.outline
+    const points = Array.isArray(profile) ? profile.length : 0
+    if ((kind === 'lathe' || kind === 'prism') && points > 1024) return fail('profile exceeds 1024 points')
+    const segs = raw.segs == null ? CYL_SEGS : Number(raw.segs)
+    if (['cyl', 'cone', 'lathe'].includes(kind) && (!Number.isInteger(segs) || segs < 3 || segs > 1024))
+      return fail('use an integer segment count from 3 to 1024')
+    const teeth = Number(kind === 'gear' ? raw.z ?? raw.teeth : raw.teeth)
+    if ((kind === 'gear' || kind === 'rack') && teeth > 512) return fail('tooth count exceeds 512')
+    if (kind === 'bend' && !(Math.abs(Number(raw.arc ?? raw.deg ?? 90)) <= 360)) return fail('bend exceeds one turn')
+    const cost = kind === 'lathe' ? points * segs * 2 : kind === 'prism' ? points * 4
+      : kind === 'gear' ? 68 * Math.round(teeth) : kind === 'rack' ? 12 + 12 * Math.round(teeth)
+      : kind === 'cyl' || kind === 'cone' ? 4 * segs : 0
+    if (cost > remaining) return fail('custom tessellation budget exceeded. Reduce segments, profile points or teeth')
     const before = d.nodes.length
     specEmit(d, raw, i, warn)
+    if (d.nodes.length > before) remaining -= cost
     const last = d.nodes[d.nodes.length - 1]
     if (d.nodes.length > before && last && nodeIds.has(last.id)) warn(`node '${last.id}': duplicate id — exports name products by id`)
     if (d.nodes.length > before && last) nodeIds.add(last.id)
@@ -3340,6 +3711,223 @@ function buildGantry(brief) {
     beltDeflect,
     motors: 3,
   })
+  // Three steppers, three slides — publish them so the joint sim and the pin map
+  // can name what moves each axis. A slide with no actuator has no stall torque,
+  // which reads downstream as "this axis cannot move at all".
+  d.actuators = (d.joints || []).map((j) => ({
+    label: j.label, need: 0, servo: 'nema17', ratio: 1, effective: PARTS.nema17.torque,
+  }))
+
+  return d
+}
+
+// ── scene: several machines sharing one bench ──────────────────────────────
+// A workshop lineup is a real deliverable — the rover beside the arm it feeds,
+// the sensor node watching both. Each machine is built through the normal
+// pipeline (own analysis, own BOM), then merged into ONE design: ids prefixed,
+// placement baked as yaw + offset. Cost, mass, pin budget, power and print
+// packing are then computed over the whole scene — two machines cannot
+// silently share a pin or a watt.
+//
+// v1 transforms are yaw-about-Z + translation only. Arbitrary orientation
+// would have to rotate every joint axis AND every node euler; yaw covers
+// "machines side by side on a bench" honestly, and the spec says so.
+
+const SCENE_GAP = 140 // mm of clear floor between machine envelopes
+const SCENE_DEFAULT = [
+  { preset: 'arm', label: 'pick & place arm' },
+  { preset: 'rover', label: 'survey rover' },
+  { preset: 'iot', label: 'sensor node' },
+]
+
+/** Resolve a scene slot to a composed machine. spec.preset may be a PRESETS
+ *  id ('arm') or an archetype ('rover'); other spec fields override the
+ *  preset's brief. 'scene' itself is refused — recursion is not a machine. */
+function sceneMachine(spec, material) {
+  if (!spec || typeof spec !== 'object') return null
+  const preset = PRESETS.find((p) => p.id === spec.preset || p.brief.archetype === spec.preset || p.id === spec.archetype)
+  const arch = preset ? preset.brief.archetype : spec.archetype || spec.preset
+  // composeDesign falls through to the arm builder for unknown archetypes —
+  // a scene slot must name a real machine or be refused, not silently arm.
+  const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom', 'drone']
+  if (!arch || arch === 'scene' || !BUILDABLE.includes(arch)) return null
+  if (spec.archetype && spec.archetype !== arch) return null
+  const brief = { ...(preset ? preset.brief : {}), ...spec, archetype: arch }
+  delete brief.scene
+  delete brief.preset
+  // Material is a scene-level decision — print packing and cost assume one
+  // filament, so a slot cannot quietly order a different one.
+  brief.material = material || brief.material || 'petg'
+  return { spec, label: spec.label || (preset ? preset.id : arch), out: composeDesign(brief) }
+}
+
+/** Bake one machine into the scene frame: translate its bounding-box anchor
+ *  to the slot centre, floor its lowest point at z=0, yaw about that anchor. */
+function sceneBake(design, slot, yawRad) {
+  const bb = boundsOf(design.nodes)
+  const anchor = [(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, bb.min[2]]
+  const c = Math.cos(yawRad), s = Math.sin(yawRad)
+  const R = (p) => [
+    c * (p[0] - anchor[0]) - s * (p[1] - anchor[1]) + slot.x,
+    s * (p[0] - anchor[0]) + c * (p[1] - anchor[1]) + slot.y,
+    p[2] - anchor[2] + slot.z,
+  ]
+  // 'z' survives a z-yaw as the letter (sign conventions and exporters read
+  // it); 'x'/'y' become vectors and keep their model letter in axis0 so the
+  // pitch-joint sign check still knows what it was. yaw=0 leaves axes alone.
+  const axisFor = (axis) => {
+    if (Math.abs(s) < 1e-12 && Math.abs(c - 1) < 1e-12) return axis
+    const v = axisVec3(axis)
+    const rv = [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]]
+    if (Math.abs(rv[0]) < 1e-9 && Math.abs(rv[1]) < 1e-9 && Math.abs(Math.abs(rv[2]) - 1) < 1e-9) return 'z'
+    return rv
+  }
+  return { R, axisFor, prefix: slot.prefix }
+}
+
+function buildScene(brief) {
+  // An omitted scene means the default lineup; an empty one is a user error
+  // and must fail honestly rather than quietly materialising three machines.
+  const specs = brief.scene == null ? SCENE_DEFAULT
+    : Array.isArray(brief.scene) ? brief.scene : [brief.scene]
+  const d = newDesign('scene', brief)
+  const machines = []
+  const sceneMat = brief.material || 'petg'
+  for (const raw of specs) {
+    const spec = typeof raw === 'string' ? { preset: raw } : raw
+    const m = sceneMachine(spec, sceneMat)
+    if (m) machines.push(m)
+    else d.notes.push(`Scene slot skipped — '${raw && (raw.preset || raw.archetype || raw)}' is not a buildable machine.`)
+  }
+  if (!machines.length) {
+    d.checks.push({ level: 'fail', msg: 'Scene has no machines — name presets in brief.scene.' })
+    return d
+  }
+
+  // auto-layout: a row along X, envelopes separated by SCENE_GAP, all facing
+  // the same way unless a spec asks for yaw. Slot width must be the yawed
+  // footprint — a 90° turn swaps width and depth, and spacing by the unrotated
+  // number would let neighbours overlap.
+  const widths = machines.map(({ spec, out }) => {
+    const bb = boundsOf(out.design.nodes)
+    const w = bb.max[0] - bb.min[0], d = bb.max[1] - bb.min[1]
+    const yaw = ((spec.yaw || 0) * Math.PI) / 180
+    const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw))
+    return { w: w * c + d * s }
+  })
+  const total = widths.reduce((a, w) => a + w.w, 0) + SCENE_GAP * (machines.length - 1)
+  let cursor = -total / 2
+  const slots = machines.map((m, i) => {
+    const slot = { x: cursor + widths[i].w / 2, y: 0, z: 0, prefix: `s${i}-` }
+    cursor += widths[i].w + SCENE_GAP
+    return slot
+  })
+
+  machines.forEach(({ spec, label, out }, i) => {
+    const yaw = ((spec.yaw || 0) * Math.PI) / 180
+    const { R, axisFor, prefix } = sceneBake(out.design, slots[i], yaw)
+    const sd = out.design
+
+    for (const n of sd.nodes || []) {
+      d.nodes.push({
+        ...n,
+        id: prefix + n.id,
+        pos: R(n.pos || [0, 0, 0]),
+        // scene yaw about Z composes with the node euler as rz += yaw —
+        // rotEuler applies rx→ry→rz, so Rz(θ)·R_node = Rz(θ+rz)·Ry·Rx
+        rot: n.rot ? [n.rot[0], n.rot[1], n.rot[2] + yaw] : n.rot,
+        joint: n.joint ? prefix + n.joint : n.joint,
+        slide: n.slide ? { ...n.slide, joint: prefix + n.slide.joint } : n.slide,
+      })
+    }
+    for (const j of sd.joints || []) {
+      const nj = {
+        ...j,
+        id: prefix + j.id,
+        label: `${label} · ${j.label || j.id}`,
+        pivot: R(j.pivot || [0, 0, 0]),
+        parent: j.parent ? prefix + j.parent : null,
+        axis: axisFor(j.axis),
+      }
+      if (nj.axis !== j.axis) nj.axis0 = j.axis
+      d.joints.push(nj)
+    }
+    // Carry the sub-machine's actuators with the same label prefix the joints got.
+    // The bench matches by label, so a scene that renames joints but drops
+    // actuators reports no torque margins at all — every joint reads unmeasurable.
+    for (const a of sd.actuators || []) {
+      d.actuators.push({ ...a, label: `${label} · ${a.label}`, category: a.category })
+    }
+    for (const p of sd.parts || []) addPart(d, p.key, p.qty, `${label}: ${p.role || 'part'}`)
+    // Firmware is per-machine too — keep each member's own sketch for the
+    // composite doc firmwareFor emits, with its servo count so the doc can
+    // account for every channel the lineup's BOM buys.
+    d._memberFirmware = d._memberFirmware || []
+    const servoQty = (sd.parts || []).reduce((n, p) => (PARTS[p.key] && PARTS[p.key].cat === 'servo' ? n + p.qty : n), 0)
+    d._memberFirmware.push({ label, file: `${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ino`, servos: servoQty, code: out.design.firmware })
+    // A machine that fails its own checks fails the scene — the lineup is
+    // only as buildable as its weakest member.
+    for (const c of (out.design.checks || []).filter((c) => c.level === 'fail'))
+      d.checks.push({ level: 'fail', msg: `${label}: ${c.msg}` })
+    const subWarn = (out.design.checks || []).filter((c) => c.level === 'warn').length
+    if (subWarn) d.notes.push(`${label}: ${subWarn} build warning(s) — see its standalone report.`)
+    d.notes.push(`${label} — ${Math.round(out.analysis.mass.totalG)}g · $${out.analysis.cost.toFixed(0)} · placed at x=${Math.round(slots[i].x)}${spec.yaw ? ` yaw ${spec.yaw}°` : ''}`)
+  })
+
+  // Harness is per-machine, not per-scene: each member's stock-lead runs were
+  // measured in its own composeDesign, and yaw+translate preserves every
+  // distance, so those rows stay true in the scene frame. Ids get the slot
+  // prefix so they resolve against the merged joint table.
+  const hRows = []
+  const hHomes = []
+  const hDrops = []
+  let needExt = 0
+  machines.forEach(({ label, out }, i) => {
+    const h = out.analysis && out.analysis.harness
+    if (!h) return
+    const prefix = slots[i].prefix
+    for (const r of h.rows || []) hRows.push({ ...r, id: prefix + r.id, label: `${label} · ${r.label || r.id}` })
+    hHomes.push({ label, home: h.home })
+    hDrops.push(...(h.dropBad || []))
+    needExt += h.needExt || 0
+  })
+  if (hRows.length) {
+    d._sceneHarness = {
+      // home stays null: there is no single driver bay in a lineup — the
+      // cable overlay needs per-machine homes and stays off for scenes.
+      home: null, homes: hHomes, rows: hRows,
+      worst: hRows.reduce((a, b) => (b.run > (a ? a.run : -1) ? b : a), null),
+      needExt, dropBad: hDrops,
+      minLead: Math.min(...machines.map((m) => m.out.analysis.harness?.minLead ?? Infinity).filter(isFinite)),
+      maxLead: Math.max(...machines.map((m) => m.out.analysis.harness?.maxLead ?? -Infinity).filter((v) => v > -Infinity)),
+      busOnly: machines.every((m) => m.out.analysis.harness?.busOnly),
+      note: 'Per-machine harnesses — runs measured inside each member, not across the bench.',
+    }
+  }
+
+  // Post-merge envelope check: yawed footprints can still intersect where
+  // slot maths can't see (irregular shapes, extreme angles). AABB overlap is
+  // honest warn-level evidence — it is not proof of solid contact.
+  const envs = machines.map((_, i) => {
+    const ns = d.nodes.filter((n) => n.id.startsWith(`s${i}-`))
+    return ns.length ? boundsOf(ns) : null
+  }).filter(Boolean)
+  for (let a = 0; a < envs.length; a++) {
+    for (let b = a + 1; b < envs.length; b++) {
+      const A = envs[a], B = envs[b]
+      const ox = Math.min(A.max[0], B.max[0]) - Math.max(A.min[0], B.min[0])
+      const oy = Math.min(A.max[1], B.max[1]) - Math.max(A.min[1], B.min[1])
+      const oz = Math.min(A.max[2], B.max[2]) - Math.max(A.min[2], B.min[2])
+      if (ox > 1 && oy > 1 && oz > 1)
+        d.checks.push({ level: 'warn', msg: `Machine envelopes overlap by ~${Math.round(Math.min(ox, oy, oz))}mm — the lineup may collide. Reduce yaw or ask for a wider bench.` })
+    }
+  }
+
+  d.title = `Workshop scene · ${machines.length} machine${machines.length > 1 ? 's' : ''}`
+  d.subtitle = machines.map((m) => m.label).join(' + ')
+  d.metrics = { machines: machines.length }
+  d.notes.push('Each machine keeps its own kinematics under prefixed ids (s0-, s1-…) — pose presets, single-arm IK and per-machine teleop do not span the scene.')
+  d.notes.push('Scene transforms are yaw + offset only; every machine prints in the scene material.')
   return d
 }
 
@@ -3542,7 +4130,7 @@ function buildPcb(brief) {
   rbox(d, 'board', [W, H, T], [0, 0, 0], 2, 'pcb', { print: false })
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
     cyl(d, `hole-${sx}${sy}`, 1.6, T + 1, [sx * (W / 2 - 3.5), sy * (H / 2 - 3.5), 0], 'z', 'rubber')
-    cyl(d, `hole-pad-${sx}${sy}`, 3, 0.2, [sx * (W / 2 - 3.5), sy * (H / 2 - 3.5), T / 2 + 0.1], 'z', 'brass')
+    cyl(d, `hole-pad-${sx}${sy}`, 3, 0.2, [sx * (W / 2 - 3.5), sy * (H / 2 - 3.5), T / 2 + 0.1], 'z', 'copper')
   }
   // USB-C and the antenna keep-out as silkscreen blocks the eye can read
   box(d, 'usb', [9, 7.5, 3], [-W / 2 + 1, 0, T / 2 + 1.5], 'metal')
@@ -3550,6 +4138,107 @@ function buildPcb(brief) {
   rbox(d, 'keepout', [14, 9, 0.25], [W / 2 - 9, H / 2 - 7, T / 2 + 0.2], 1, 'steel')
 
   // ── placed parts: modules, then the passives ───────────────────────────
+  const rotPt = (dx, dy, deg) => {
+    const r = (deg * Math.PI) / 180
+    const c = Math.cos(r)
+    const sn = Math.sin(r)
+    return [dx * c - dy * sn, dx * sn + dy * c]
+  }
+  const at = (x, y, rot) => (dx, dy) => {
+    const [rx, ry] = rotPt(dx, dy, rot)
+    return [x + rx, y + ry]
+  }
+
+  // ── components that look like the thing you would actually buy ────────────
+  // A devkit is a board with a shield can, a USB-C shell and two rows of 2.54mm
+  // pins. An OLED is glass in a frame with a four-pin header. A rocker is a
+  // black box with a lever. None of that is a rounded cuboid, and the rounded
+  // cuboid is exactly why the board read as clay.
+  const pinHeader = (d, id, x, y, rot, n, pitch, z0, along) => {
+    const P = at(x, y, rot)
+    const span = (n - 1) * pitch
+    const rail = along === 'x' ? [span + 2.2, 2.54, 1.3] : [2.54, span + 2.2, 1.3]
+    box(d, `${id}-rail`, rail, [x, y, z0 + 0.65], 'rubber')
+    for (let i = 0; i < n; i += 1) {
+      const t = i * pitch - span / 2
+      const [px, py] = along === 'x' ? P(t, 0) : P(0, t)
+      box(d, `${id}-p${i}`, [1.1, 1.1, 2.6], [px, py, z0 + 1.3], 'copper')
+    }
+  }
+
+  const component = (d, des, key, x, y, rot, sx, sy, h, T) => {
+    const z0 = T / 2
+    const P = at(x, y, rot)
+    switch (key) {
+      case 'esp32s3': {
+        rbox(d, `${des}-pcb`, [sx, sy, 1.6], [x, y, z0 + 0.8], 0.6, 'pcbblue')
+        box(d, `${des}-can`, [sx * 0.42, sy * 0.55, 1.4], [x - sx * 0.06, y, z0 + 2.3], 'metal')
+        box(d, `${des}-usbc`, [7.5, 4.2, 2.8], [x + sx / 2 - 2.6, y, z0 + 1.7], 'metal')
+        box(d, `${des}-usbc-in`, [4, 2.2, 1.8], [x + sx / 2 - 1.2, y, z0 + 1.7], 'rubber')
+        const n = Math.max(4, Math.floor((sy - 5) / 2.54) + 1)
+        const pitch = 2.54
+        for (const s of [-1, 1]) {
+          const [rx, ry] = P(0, s * (sy / 2 - 2.4))
+          pinHeader(d, `${des}-hdr${s > 0 ? 'a' : 'b'}`, rx, ry, rot, n, pitch, z0, 'y')
+        }
+        for (const s of [-1, 1]) {
+          const [bx, by] = P(-sx * 0.2, s * sy * 0.34)
+          box(d, `${des}-btn${s > 0 ? 'a' : 'b'}`, [3.2, 3.2, 1.8], [bx, by, z0 + 1.7], 'rubber')
+        }
+        break
+      }
+      case 'ssd1306': {
+        rbox(d, `${des}-pcb`, [sx, sy, 1.4], [x, y, z0 + 0.7], 0.5, 'rubber')
+        box(d, `${des}-glass`, [sx * 0.86, sy * 0.62, 0.7], [x, y + sy * 0.06, z0 + 1.7], 'glass')
+        box(d, `${des}-bezel`, [sx * 0.92, sy * 0.10, 0.9], [x, y - sy * 0.36, z0 + 1.7], 'rubber')
+        const [hx, hy] = P(0, -sy / 2 + 1.6)
+        pinHeader(d, `${des}-hdr`, hx, hy, rot, 4, 2.54, z0, 'x')
+        break
+      }
+      case 'bme280': {
+        rbox(d, `${des}-pcb`, [sx, sy, 1.2], [x, y, z0 + 0.6], 0.4, 'pcb')
+        const [hx, hy] = P(-sx / 2 + 1.5, 0)
+        pinHeader(d, `${des}-hdr`, hx, hy, rot, 4, 2.54, z0, 'y')
+        box(d, `${des}-chip`, [3.2, 3.2, 1.1], [P(sx * 0.1, 0)[0], P(sx * 0.1, 0)[1], z0 + 1.2], 'metal')
+        break
+      }
+      case 'ina219': {
+        rbox(d, `${des}-pcb`, [sx, sy, 1.2], [x, y, z0 + 0.6], 0.4, 'pcbblue')
+        box(d, `${des}-shunt`, [6.5, 4, 1.4], [P(-sx * 0.1, -sy * 0.12)[0], P(-sx * 0.1, -sy * 0.12)[1], z0 + 1.3], 'rubber')
+        box(d, `${des}-ic`, [4, 4, 1.0], [P(sx * 0.22, sy * 0.2)[0], P(sx * 0.22, sy * 0.2)[1], z0 + 1.1], 'rubber')
+        const [hx, hy] = P(-sx / 2 + 1.5, 0)
+        pinHeader(d, `${des}-hdr`, hx, hy, rot, 4, 2.54, z0, 'y')
+        break
+      }
+      case 'jst_kit': {
+        box(d, `${des}-body`, [14, 8.5, 6], [x, y, z0 + 3], 'shell')
+        for (let i = 0; i < 4; i += 1) {
+          const [px, py] = P((i - 1.5) * 2.5, 0)
+          box(d, `${des}-pin${i}`, [0.8, 0.8, 1.2], [px, py, z0 + 6.4], 'brass')
+        }
+        const col = ['accent', 'rubber', 'brass']
+        for (let i = 0; i < 3; i += 1) {
+          const yoff = (i - 1) * 2.5
+          for (let sgi = 0; sgi < 3; sgi += 1) {
+            const len = 9
+            const [px, py] = P(sx / 2 + 2 + sgi * len, yoff)
+            box(d, `${des}-lead${i}-${sgi}`, [len, 1.7, 1.7], [px, py, z0 + 3 - sgi * 0.6], col[i])
+          }
+        }
+        break
+      }
+      case 'rocker': {
+        box(d, `${des}-shell`, [sx, sy, h * 0.7], [x, y, z0 + h * 0.35], 'rubber')
+        box(d, `${des}-lever`, [sx * 0.62, sy * 0.5, 3.2], [x, y, z0 + h * 0.7 + 1.4], 'copper')
+        box(d, `${des}-rim`, [sx * 0.9, sy * 0.12, 1.2], [x, y - sy * 0.4, z0 + h * 0.7], 'rubber')
+        break
+      }
+      default: {
+        rbox(d, `${des}-body`, [sx, sy, Math.max(2, h)], [x, y, z0 + Math.max(2, h) / 2], 0.4, 'rubber')
+      }
+    }
+  }
+
   const placed = []
   const FIELD_X = W / 2 - 6, FIELD_Y = H / 2 - 6
   for (const [des, key, fx, fy, rot, pkg] of PCB_PARTS) {
@@ -3560,12 +4249,10 @@ function buildPcb(brief) {
     const [l, w, h] = part.dims || [10, 10, 3]
     const sx = Math.max(3, l * 0.86)
     const sy = Math.max(3, w * 0.86)
-    rbox(d, `part-${des}`, [sx, sy, Math.max(2, h)], [x, y, T / 2 + Math.max(2, h) / 2], 0.4, 'pcb', {
-      rot: [0, 0, (rot * Math.PI) / 180],
-    })
+    component(d, `part-${des}`, key, x, y, rot, sx, sy, Math.max(2, h), T)
     // a pin-1 marker: the one detail that says "this is a real footprint"
     box(d, `pin1-${des}`, [1.2, 1.2, 0.6], [x - sx / 2 + 1.5, y - sy / 2 + 1.5, T / 2 + Math.max(2, h) + 0.3], 'brass')
-    placed.push({ des, key, x, y, rot, pkg, layer: 'top', kind: 'module' })
+    placed.push({ des, key, x, y, rot, pkg, layer: 'top', kind: 'module', sz: [sx, sy], h: Math.max(2, h) })
   }
   for (const [des, pkg, fx, fy, rot, why] of PCB_PASSIVES) {
     const x = Math.round(fx * FIELD_X)
@@ -3574,8 +4261,91 @@ function buildPcb(brief) {
     box(d, `pass-${des}`, [size[0], size[1], 0.5], [x, y, T / 2 + 0.25], 'metal', {
       rot: [0, 0, (rot * Math.PI) / 180],
     })
-    placed.push({ des, pkg, x, y, rot, layer: 'top', kind: 'passive', why })
+    placed.push({ des, pkg, x, y, rot, layer: 'top', kind: 'passive', why, sz: size })
   }
+  // ── the detail that makes it read as a board, not a green slab ──────────
+  // Pads (ENIG), a white silkscreen outline around every placement, and copper
+  // traces leaving each pad toward the controller. A real board hides its
+  // traces under the mask, but a board with none at all reads as plastic.
+  const rot2 = (dx, dy, deg) => {
+    const r = (deg * Math.PI) / 180
+    const c = Math.cos(r)
+    const sn = Math.sin(r)
+    return [dx * c - dy * sn, dx * sn + dy * c]
+  }
+  const hub = [0, Math.round(0.08 * (H / 2 - 12))]
+  for (const p of placed) {
+    const [sx, sy] = p.sz || [4, 3]
+    const deg = p.rot || 0
+    const zPad = T / 2 + 0.14
+    const zSilk = T / 2 + 0.07
+    const zTrace = T / 2 + 0.05
+
+    // pads: two ends on a passive, a pin row down each long side on a module
+    const pads = []
+    if (p.kind === 'passive') {
+      // pads sit at the ends of the body, half exposed — an SMD joint is a
+      // fillet at the edge, not a decal hidden under the part
+      for (const s of [-1, 1]) pads.push([s * (sx / 2 + 0.35), 0])
+    } else {
+      // a module is soldered by a pin row along each long side, and the pads
+      // must stick out past the body or the body simply hides them
+      const n = p.pkg && /MODULE/.test(p.pkg) ? 6 : 4
+      for (let i = 0; i < n; i += 1) {
+        const t = (i / (n - 1) - 0.5) * sx * 0.8
+        pads.push([t, -(sy / 2 + 0.55)], [t, sy / 2 + 0.55])
+      }
+    }
+    pads.forEach(([dx, dy], i) => {
+      const [rx, ry] = rot2(dx, dy, deg)
+      box(d, `pad-${p.des}-${i}`, [1.5, 1.0, 0.22], [p.x + rx, p.y + ry, zPad], 'copper')
+    })
+
+    // silkscreen: four thin bars framing the footprint, just outside the part
+    const halfW = sx / 2 + 0.6
+    const halfH = sy / 2 + 0.6
+    const bars = [
+      [[halfW * 2 + 0.6, 0.5, 0.14], [0, -halfH]],
+      [[halfW * 2 + 0.6, 0.5, 0.14], [0, halfH]],
+      [[0.5, halfH * 2, 0.14], [-halfW, 0]],
+      [[0.5, halfH * 2, 0.14], [halfW, 0]],
+    ]
+    bars.forEach(([size, off], i) => {
+      const [rx, ry] = rot2(off[0], off[1], deg)
+      box(d, `silk-${p.des}-${i}`, size, [p.x + rx, p.y + ry, zSilk], 'silk')
+    })
+
+    // traces: one Manhattan run from the first pad toward the controller
+    const [px0, py0] = rot2(pads[0][0], pads[0][1], deg)
+    const ax = p.x + px0
+    const ay = p.y + py0
+    const midX = (ax + hub[0]) / 2
+    box(d, `trace-${p.des}-a`, [Math.abs(hub[0] - ax) + 0.4, 0.55, 0.12], [midX, ay, zTrace], 'copper')
+    box(d, `trace-${p.des}-b`, [0.55, Math.abs(hub[1] - ay) + 0.4, 0.12], [hub[0], (ay + hub[1]) / 2, zTrace], 'copper')
+  }
+
+  // copper pour ring inside the outline — a real 2-layer board is mostly copper
+  const inset = 2.4
+  for (const [w, h, x, y] of [
+    [W - inset * 2, 2.2, 0, H / 2 - inset],
+    [W - inset * 2, 2.2, 0, -H / 2 + inset],
+    [2.2, H - inset * 2, -W / 2 + inset, 0],
+    [2.2, H - inset * 2, W / 2 - inset, 0],
+  ]) {
+    box(d, `pour-${x}-${y}`, [w, h, 0.05], [x, y, T / 2 + 0.02], 'copper')
+  }
+
+  // the module itself: a metal shield can on the controller, glass on the display
+  const u1 = placed.find((p) => p.des === 'U1')
+  if (u1) {
+    box(d, 'u1-shield', [u1.sz[0] * 0.62, u1.sz[1] * 0.7, 0.7], [u1.x, u1.y, T / 2 + u1.h + 0.35], 'metal')
+    box(d, 'u1-antenna', [u1.sz[0] * 0.5, 1.2, 0.5], [u1.x, u1.y + u1.sz[1] * 0.42, T / 2 + u1.h + 0.25], 'brass')
+  }
+  const u3 = placed.find((p) => p.des === 'U3')
+  if (u3) {
+    box(d, 'u3-glass', [u3.sz[0] * 0.78, u3.sz[1] * 0.62, 0.4], [u3.x, u3.y, T / 2 + u3.h + 0.2], 'glass')
+  }
+
   d.pcb = { placed, W, H, T }
   d.pcb.fiducials = placeFiducials(placed, W, H)
   auditBoardFit(d, placed, W, H)
@@ -4015,10 +4785,22 @@ function analyze(design) {
   autoFasteners(design) // before pinMap so fasteners land in the BOM/CSV once
   const pins = pinMap(design)
   const power = powerBudget(design)
-  const harness = harnessAnalysis(design)
+  // A scene is several independent machines, not one bus: each member already
+  // passed its own power/pin/harness checks inside composeDesign, so the merged
+  // totals must not be judged against a single pack or a single MCU.
+  const isScene = design.archetype === 'scene'
+  if (isScene) {
+    power.bat = null
+    power.runtimeMin = null
+    power.wiring = []
+    power.systems = (design.parts || []).filter((p) => PARTS[p.key]?.cat === 'battery').length
+    design.checks = design.checks || []
+    design.checks.push({ level: 'ok', msg: `Scene power: ${power.systems} independent pack(s) — each machine's runtime and wiring are certified in its own report, not summed onto one bus.` })
+  }
+  const harness = isScene ? (design._sceneHarness || null) : harnessAnalysis(design)
   // A joint the stock lead cannot reach is not a note — it is a part you must
   // buy. Put the extension in the BOM so cost and shopping list stay honest.
-  if (harness && harness.needExt && !design._harnessed) {
+  if (!isScene && harness && harness.needExt && !design._harnessed) {
     design._harnessed = true
     addPart(design, 'extlead_300', harness.needExt, `${harness.needExt} joint run(s) exceed stock servo lead`)
   }
@@ -4065,22 +4847,22 @@ function analyze(design) {
   if (adjusted.length) {
     checks.push({ level: 'warn', msg: `Handed in with adjustments: ${adjusted.join('; ')}.` })
   }
-  if (power.bat && power.typ > power.bat.maxA) {
+  if (!isScene && power.bat && power.typ > power.bat.maxA) {
     checks.push({ level: 'fail', msg: `Continuous draw ${fmt(power.typ, 1)}A is over what ${power.bat.name} can deliver (${power.bat.maxA}A) — this pack will sag or trip.` })
-  } else if (power.bat && power.peak > power.bat.maxA * 2) {
+  } else if (!isScene && power.bat && power.peak > power.bat.maxA * 2) {
     // Far beyond the pack's burst is not a caution, it is the wrong pack: the
     // protection circuit trips or the cells sag before the machine moves.
     checks.push({
       level: 'fail',
       msg: `Peak ${fmt(power.peak, 1)}A is ${fmt(power.peak / power.bat.maxA, 1)}× the ${power.bat.name}'s ${power.bat.maxA}A burst. This pack cannot run this machine — pick a high-C LiPo (30C+) or put two packs in parallel.`,
     })
-  } else if (power.bat && power.peak > power.bat.maxA * 1.6) {
+  } else if (!isScene && power.bat && power.peak > power.bat.maxA * 1.6) {
     checks.push({ level: 'warn', msg: `Stall/peak ${fmt(power.peak, 1)}A exceeds the pack's ${power.bat.maxA}A burst — add a current limit so a jam does not brown out the MCU.` })
   }
-  if (power.bat && power.runtimeMin != null && power.runtimeMin < 10 && design.archetype !== 'gadget') {
+  if (!isScene && power.bat && power.runtimeMin != null && power.runtimeMin < 10 && design.archetype !== 'gadget') {
     checks.push({ level: 'warn', msg: `Runtime is ${Math.round(power.runtimeMin)} min at typical load — use a bigger pack or a tethered supply.` })
   }
-  if (pins.used > pins.mcu.pinBudget) {
+  if (!isScene && pins.used > pins.mcu.pinBudget) {
     checks.push({ level: 'fail', msg: `Pin map wants ${pins.used} GPIO, ${pins.mcu.name} exposes ${pins.mcu.pinBudget}. Move the motors to an I2C driver or drop a sensor.` })
   }
   if (printGrams > 900) {
@@ -4129,10 +4911,18 @@ function analyze(design) {
   }
   if (overhang.brim && overhang.brim.length) {
     const names = overhang.brim.slice(0, 3).map((p) => `${prettyPart(p.id)} (${Math.round(p.contact * 100)}%)`).join(', ')
-    checks.push({
-      level: 'warn',
-      msg: `${overhang.brim.length} part(s) touch the bed on under 30% of their footprint — ${names}. Give the slicer a brim or raft, or the first layer can lift mid-print.`,
-    })
+    if (design.brief && design.brief.brim) {
+      checks.push({
+        level: 'warn',
+        msg: `Brim requested for ${names}. Enable it in your slicer before printing. The 3MF contains geometry only.`,
+      })
+    } else {
+      checks.push({
+        level: 'warn',
+        fix: { id: 'brim', label: 'Request a brim', patch: { brim: true } },
+        msg: `${overhang.brim.length} part(s) touch the bed on under 30% of their footprint — ${names}. Give the slicer a brim or raft, or the first layer can lift mid-print.`,
+      })
+    }
   }
   const wall = wallReport(design)
   if (wall.thin.length) {
@@ -4165,10 +4955,45 @@ function analyze(design) {
   } else if (harness) {
     checks.push({ level: 'ok', msg: `Servo harness: all ${harness.rows.length} joints are inside stock lead reach — worst run ${harness.worst.label} ~${harness.worst.run}mm.` })
   }
+  // ── drones: thrust margin and hover time ─────────────────────────────────
+  // A quad has two numbers that decide whether it flies at all: how much lift
+  // four discs make against its own weight, and how many minutes that buys.
+  // Both come from momentum theory in droneReport(), not from a lookup table.
+  let drone = null
+  if (design.drone) {
+    drone = droneReport(design.drone, totalMassG)
+    const twr = drone.twr
+    if (twr < 1.0) {
+      checks.push({ level: 'fail', msg: `Lift-to-weight is ${twr.toFixed(2)}:1 — four ${drone.propMm}mm props make ${Math.round(drone.thrustG)}g of thrust for a ${Math.round(totalMassG)}g machine. It cannot leave the ground. Bigger props, more voltage, or less mass.` })
+    } else if (twr < 1.5) {
+      checks.push({ level: 'warn', msg: `Lift-to-weight is ${twr.toFixed(2)}:1. It will hover, but with almost no control authority — a quad wants 2:1 minimum and 3:1 to handle wind.` })
+    } else {
+      checks.push({ level: 'ok', msg: `Lift-to-weight ${twr.toFixed(1)}:1 — four ${drone.propMm}mm props make ${Math.round(drone.thrustG)}g for a ${Math.round(totalMassG)}g machine, hovering at ${Math.round(drone.hoverThrottle * 100)}% throttle.` })
+    }
+    // Momentum theory assumes the disc reaches its geometric pitch speed. A real
+    // motor is loaded down by the prop and never gets there, so the model is
+    // optimistic by a margin that grows with disc size. Past 8:1 the honest
+    // reading is "this is a ceiling, not a spec" — say so where it is claimed.
+    if (twr > 8) {
+      checks.push({ level: 'warn', msg: `Lift-to-weight reads ${twr.toFixed(1)}:1, which is above what hobby hardware reaches (${drone.propMm}mm props on this pack). The figure is momentum theory at geometric pitch speed — motor loading is not modelled, so treat ${Math.round(drone.thrustG)}g as an upper bound, not a measured thrust.` })
+    }
+    if (drone.hoverThrottle > 0.75) {
+      checks.push({ level: 'warn', msg: `Hover sits at ${Math.round(drone.hoverThrottle * 100)}% throttle — almost no headroom left for gusts or climb. Either the props are too small for this mass or the pack is sagging.` })
+    }
+    if (drone.minutes < 3) {
+      checks.push({ level: 'warn', msg: `Hover endurance is ${drone.minutes.toFixed(1)} min on ${design.drone.mah}mAh — short even for FPV. A bigger pack costs mass, which costs hover power: check the trade before buying.` })
+    } else {
+      checks.push({ level: 'ok', msg: `Hover endurance ${drone.minutes.toFixed(1)} min at ${drone.hoverAmps.toFixed(1)}A on ${design.drone.mah}mAh (80% usable), drawing ${Math.round(drone.hoverWatts)}W.` })
+    }
+  }
+
   if (!checks.some((c) => c.level === 'fail')) {
     checks.unshift({ level: 'ok', msg: 'Sizing checks pass: torque, peak current, pin budget and print volume are all inside limits.' })
   }
 
+  // hand the reviewed total back to the design object, so the bench and any
+  // later CoM pass can agree with the BOM instead of summing geometry
+  design.massTotalG = totalMassG
   return {
     printFit: fit,
     pins,
@@ -4191,6 +5016,7 @@ function analyze(design) {
     spoolCost,
     print: { grams: printGrams, hours: printHours, mm3: printMm3, material: mat, overhang, pack, wall, interference },
     mass: { totalG: totalMassG, printedG: printGrams, partsG: partMassG },
+    drone,
     dims,
     checks,
     mcu: pins.mcu,
@@ -4231,6 +5057,14 @@ function nodeHalf(n) {
 // cannot drift. These are skeletons a builder can flash — not a complete app.
 
 function firmwareFor(design, a) {
+  // A scene is several MCUs, not one: emit each member's own sketch as a
+  // clearly-separated document rather than a single loop that drives nothing.
+  if (design.archetype === 'scene') {
+    const members = design._memberFirmware || []
+    if (!members.length) return `/* ${design.title} — no machines to flash */\n`
+    return `/* ${design.title} — ${members.length} independent machines\n * Generated by Rigforge. Each machine has its own MCU: flash each block\n * below to THAT machine's board. The sketches are separate programs —\n * pins and bus addresses are per-machine and must not be merged.\n */\n\n`
+      + members.map((m, i) => `// ═══ MACHINE ${i + 1}/${members.length}: ${m.label} — ${m.servos} servo${m.servos === 1 ? '' : 's'} → flash to ${m.file} ═══\n\n${m.code}`).join('\n\n')
+  }
   const pins = a.pins.rows.filter((r) => /^\d+$/.test(r.pin))
   const pin = (name, fallback) => pins.find((r) => r.signal === name)?.pin || String(fallback)
   // Count the servos that are actually in the BOM. `joints + 1` assumed a
@@ -4841,7 +5675,9 @@ function chainFrames(chain) {
     const d = [j.pivot[0] - prevPivot[0], j.pivot[1] - prevPivot[1], j.pivot[2] - prevPivot[2]]
     const a = axisVec3(j.axis)
     // Pitch joints read positive = UP (same sign convention applyChain had).
-    const sign = j.axis === 'y' ? -1 : 1
+    // axis0 preserves the model letter when a scene yaw turned axis into a
+    // vector — the pitch check must still recognise it.
+    const sign = (j.axis0 || j.axis) === 'y' ? -1 : 1
     const A = rotMatAxis(a, (sign * (j.angle || 0) * Math.PI) / 180)
     const pivotW = [
       Rp[0] * d[0] + Rp[1] * d[1] + Rp[2] * d[2] + tp[0],
@@ -4898,7 +5734,7 @@ function slideDisp(design, node) {
   let j = j0, own = true
   while (j && j.slide && !seen.has(j.id)) {
     seen.add(j.id)
-    const dir = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[j.axis]
+    const dir = axisVec3(j.axis)
     const t = j.angle * (j.sign || 1) * (own ? node.slide.sign || 1 : 1)
     out[0] += dir[0] * t; out[1] += dir[1] * t; out[2] += dir[2] * t
     own = false
@@ -5329,7 +6165,9 @@ function gearOutline(T, pitchR, rootR, tipR) {
     return aPitch + invA - inv(Math.acos(Math.min(1, rb / r)))
   }
   const flankBot = Math.max(rootR, rb)
-  const thRoot = halfThick(flankBot)
+  // The radial root-to-base connection used to lie on a cap fan ray.
+  // Give the root a small relief so those cap triangles have positive area.
+  const thRoot = halfThick(flankBot) + (rootR < flankBot - 1e-6 ? 0.025 * aPitch : 0)
   const space = Math.PI / T
   if (space - thRoot < space * 0.08) {
     // tooth gap nearly closed — trapezoid fallback
@@ -5561,13 +6399,34 @@ function explodeShifts(design, f) {
 }
 
 /** Full mesh for the current pose. */
-function buildMesh(design, explode) {
+function buildMesh(design, explode, spin) {
   const tris = []
   const chains = chainsFor(design)
   const shifts = explodeShifts(design, explode || 0)
+  // Rotors: a drone's props have no joint — they spin continuously, which is not
+  // a commanded angle but a rotation about their own axis. Rather than give the
+  // quad four fake revolute joints (and four fake pose sliders), the mesh rotates
+  // the rotor nodes by the phase handed in here. Nothing else in the design
+  // knows they moved, which is exactly right: a prop is not part of the chain.
+  const phase = spin || 0
   for (const node of design.nodes) {
     const chain = node.joint ? chains.get(node.joint) : null
-    const add = nodeTriangles(design, node, chain, shifts ? shifts.get(node.id) : null)
+    let add = nodeTriangles(design, node, chain, shifts ? shifts.get(node.id) : null)
+    if (node.rotor && phase) {
+      const dir = node.rotor.dir || 1
+      const a = phase * dir
+      const c = Math.cos(a)
+      const sn = Math.sin(a)
+      const o = node.rotor.centre || node.pos || [0, 0, 0]
+      add = add.map((t) => ({
+        ...t,
+        pts: t.pts.map((p) => {
+          const dx = p[0] - o[0]
+          const dy = p[1] - o[1]
+          return [o[0] + dx * c - dy * sn, o[1] + dx * sn + dy * c, p[2]]
+        }),
+      }))
+    }
     // `node`/`mat` key the viewport colours and the GLB materials; STL/SCAD ignore them.
     for (const t of add) { t.node = node.id; t.mat = node.mat; tris.push(t) }
   }
@@ -6269,6 +7128,9 @@ function toGLB(tris) {
     steel: { c: [0.376, 0.424, 0.478], m: 0.85, r: 0.4 },
     brass: { c: [0.737, 0.596, 0.29], m: 0.8, r: 0.4 },
     pcb: { c: [0.125, 0.376, 0.275], m: 0.0, r: 0.7 },
+    copper: { c: [0.59, 0.33, 0.13], m: 0.15, r: 0.6 },
+    silk: { c: [0.93, 0.94, 0.92], m: 0.0, r: 0.8 },
+    pcbblue: { c: [0.05, 0.11, 0.30], m: 0.0, r: 0.6 },
     rubber: { c: [0.149, 0.165, 0.188], m: 0.0, r: 0.95 },
     glass: { c: [0.439, 0.839, 0.91], m: 0.0, r: 0.15 },
     servo: { c: [0.118, 0.133, 0.165], m: 0.3, r: 0.6 },
@@ -6714,7 +7576,7 @@ function toSpecMarkdown(design, a, extras) {
   if (a.reach && a.reach.r) L.push(`| Reach bound | ~${a.reach.r} mm (links fully extended${a.reach.side ? `, ${a.reach.side} arm` : ''}) |`)
   if (extras && extras.ws && extras.ws.stats && extras.ws.stats.reach) {
     const s = extras.ws.stats
-    L.push(`| Sampled workspace | ${s.reach}/${s.total} IK-verified targets reachable · ${s.lift} also lift ${s.payloadG}g |`)
+    L.push(`| Sampled workspace | ${s.reach}/${s.total} IK-verified targets reachable · ${s.lift} lift ${s.payloadG}g · ${s.torqueLimited} reachable but over joint torque at that load · ${s.outOfReach} beyond reach |`)
   }
   if (m.runtimeMin) L.push(`| Runtime | ~${Math.round(m.runtimeMin)} min |`)
   L.push('')
@@ -6950,7 +7812,15 @@ function benchCoM(design, mat) {
     if (!isFinite(g) || g <= 0) continue
     mx += w[0] * g; my += w[1] * g; mz += w[2] * g; m += g
   }
-  return m > 0 ? { com: [mx / m, my / m, mz / m], massG: m } : { com: [0, 0, 0], massG: 0 }
+  // The CoM itself is a mass-weighted mean, so a uniform scale leaves it
+  // untouched — but the MASS reported next to it must be the one on the BOM.
+  // Node geometry runs heavy because it stands in for purchased parts (a motor
+  // modelled as a metal can, a battery well modelled as a slab); reporting that
+  // sum as "the machine's mass" put two different weights on one screen.
+  const reviewed = design.massTotalG > 0 ? design.massTotalG : m
+  return m > 0
+    ? { com: [mx / m, my / m, mz / m], massG: reviewed, nodeMassG: m }
+    : { com: [0, 0, 0], massG: 0, nodeMassG: 0 }
 }
 
 /** Rough "how far below centre is the bottom of this node" for contact tests. */
@@ -7109,7 +7979,9 @@ function benchTorqueMargins(design, mat, extra) {
       const tx = -r[1] * mg, ty = r[0] * mg
       tauNm += Math.abs(tx * ax[0] + ty * ax[1]) / 1000
     }
-    const need = tauNm // N·m
+    // A straight leg can be unloaded at rest. Include its builder's gait
+    // requirement so that a zero lever arm cannot imply unlimited capacity.
+    const need = design.archetype === 'quadruped' ? Math.max(tauNm, act.need || 0) : tauNm
     const stall = act.effective || 0
     out.push({ joint: j.id, label: j.label, needNm: need, stallNm: stall, margin: stall > 0 ? stall / Math.max(need, 1e-6) : 0 })
   }
@@ -7139,12 +8011,36 @@ function benchReport(design, analysis, opts = {}) {
   const worst = torques.reduce((a, b) => (b.needNm / Math.max(b.stallNm, 1e-6)) > (a.needNm / Math.max(a.stallNm, 1e-6)) ? b : a, torques[0] || { needNm: 0, stallNm: 1, label: '—', joint: '—' })
   const verdicts = []
   const status = (ok, warn, label, detail) => verdicts.push({ label, status: ok ? 'pass' : warn ? 'warn' : 'fail', detail })
-  status(flatMm > 15, flatMm > 0, 'Stability (flat)', `${Math.round(flatMm)}mm CoM margin inside the ${hull.length}-point support polygon · ${Math.round(massG)}g`)
-  status(slopeMm > 0, slopeMm > -10, `Stability @ ${slopeDeg}° slope`, `${Math.round(slopeMm)}mm margin on the ramp plane`)
+  // A fixed-base machine is bolted to the bench, so "does the CoM sit inside the
+  // foot print" is the wrong question — a serial arm's CoM leaves the plate the
+  // moment it extends. The real question is whether the fixings can carry the
+  // overturning moment, and the clamps are in the BOM when they can.
+  const fixed = !!design.fixedBase
+  if (fixed) {
+    const clamps = (design.parts || []).filter((p) => p.key === 'clamp_m6').reduce((n, p) => n + p.qty, 0)
+    const overhangMm = Math.max(0, -flatMm)
+    // holding moment of two M6 clamps on a 150mm plate, derated 2×: ~120 N·m
+    const holdingNm = clamps * 60
+    const tipNm = (massG / 1000) * 9.81 * (overhangMm / 1000 + 0.05)
+    const ok = clamps >= 2 && holdingNm > tipNm * 2
+    status(ok, ok, 'Base stability (bolted)', clamps
+      ? `${clamps}× M6 clamps, assumed capacity ${Math.round(holdingNm)} N·m against a ${tipNm.toFixed(1)} N·m overturning moment; CoM sits ${Math.round(overhangMm)}mm past the plate. Verify the mounting capacity before use.`
+      : `CoM sits ${Math.round(overhangMm)}mm outside the base plate and nothing holds it down — clamp or bolt the base, or the arm lifts off the bench at full extension.`)
+  } else {
+    status(flatMm > 15, flatMm > 0, 'Stability (flat)', `${Math.round(flatMm)}mm CoM margin inside the ${hull.length}-point support polygon · ${Math.round(massG)}g`)
+    status(slopeMm > 0, slopeMm > -10, `Stability @ ${slopeDeg}° slope`, `${Math.round(slopeMm)}mm margin on the ramp plane`)
+  }
   const tj = torques.length ? torques.reduce((a, b) => (a.margin < b.margin ? a : b)) : null
   if (tj) status(tj.margin > 1.5, tj.margin > 1.0, 'Worst joint torque', `${tj.label}: needs ${tj.needNm.toFixed(2)} N·m, stall ${tj.stallNm.toFixed(2)} N·m → ${tj.margin.toFixed(1)}× margin`)
   else status(true, true, 'Actuators', 'no gravity-loaded revolute joints')
-  return { com, massG, contacts: contacts.length, hull, flatMm, slopeMm, slopeDeg, torques, worst, verdicts }
+  // The BOM is the authority on how heavy this machine is: a node-level sum
+  // counts geometry that stands in for purchased parts (a motor modelled as a
+  // metal can, a battery well modelled as a slab) and lands 50% heavier than
+  // what you would actually put on a scale. Uniform scaling does not move the
+  // CoM — it is a mass-weighted mean — so the margins stay exactly as computed
+  // while the REVIEWED mass stops contradicting the header.
+  const reviewedG = design.massTotalG > 0 ? design.massTotalG : massG
+  return { com, massG: reviewedG, nodeMassG: massG, contacts: contacts.length, hull, flatMm, slopeMm, slopeDeg, torques, worst, verdicts }
 }
 
 // ── CCD IK: drive a joint chain so a tip node reaches a target point ────────
@@ -7242,7 +8138,9 @@ function benchOverlay(design, mat) {
  * Runs in design space (mm); the page's chassis transform carries it.
  */
 function wireOverlay(design, harness) {
-  if (!harness || !harness.rows || !harness.rows.length) return null
+  // Scenes carry per-machine homes (harness.home === null) — one shared home
+  // point would draw wires to a fictional driver bay, so cables stay off.
+  if (!harness || !harness.home || !harness.rows || !harness.rows.length) return null
   const chains = chainsFor(design)
   const byId = new Map(design.joints.map((j) => [j.id, j]))
   const colFor = {
@@ -7378,7 +8276,11 @@ function workspaceMap(design, analysis, opts = {}) {
   if (!tip) return null
   const sphere = armReachBound(tip)
   if (!sphere) return null
-  const payloadG = opts.payloadG != null ? opts.payloadG : 300
+  // The load this map is drawn against has to be the load the machine was asked
+  // to carry. It defaulted to a 300g dummy while the motion sim used the brief's
+  // payloadKg, so the same machine was certified against two different weights.
+  const briefPayloadG = Math.round(((design.brief && design.brief.payloadKg) || 0) * 1000)
+  const payloadG = opts.payloadG != null ? opts.payloadG : briefPayloadG > 0 ? briefPayloadG : 300
   const dirs = opts.dirs || 42
   const radii = opts.radii || [0.45, 0.65, 0.85]
   const scratch = { ...design, joints: (design.joints || []).map((j) => ({ ...j })) }
@@ -7418,12 +8320,20 @@ function workspaceMap(design, analysis, opts = {}) {
       const tp = benchNodeWorld(posed, chainsFor(posed), tipNode)
       const tor = benchTorqueMargins(posed, mat, [{ joint: tipNode.joint, pos: [tp[0], tp[1], tp[2] - 35], massG: payloadG }])
       const worst = tor.reduce((w, t) => (t.margin < w.margin ? t : w), { margin: Infinity })
-      const ok = worst.margin >= 1
+      // An EMPTY margin list used to read as "infinitely strong" and counted every
+      // reachable target as liftable. It means the torque model could not resolve
+      // this joint at all — that is unknown, not capable.
+      const ok = tor.length > 0 && worst.margin >= 1
       if (ok) lift += 1
       pts.push({ p: target, lift: ok })
     }
   }
-  return { pts, stats: { total, reach, lift, payloadG } }
+  // Split the shortfall where a user can act on it: targets the solver never got
+  // to are a reach problem, targets it reached but could not lift are a torque
+  // problem. One number ("2 of 76") tells neither story.
+  const torqueLimited = Math.max(0, reach - lift)
+  const outOfReach = Math.max(0, total - reach)
+  return { pts, stats: { total, reach, lift, payloadG, torqueLimited, outOfReach } }
 }
 
 /** GL_LINES crosses for the workspace map: cyan = reachable, green = can
@@ -7667,7 +8577,7 @@ function toURDF(design, analysis) {
     // studio pitch joints read positive = UP, i.e. they rotate by −angle about
     // +y; URDF has no sign convention, so the axis itself carries the flip.
     // Slides keep their raw axis — linear displacement has no pitch inversion.
-    const sgn = (!j.slide && j.axis === 'y') ? -1 : 1
+    const sgn = (!j.slide && (j.axis0 || j.axis) === 'y') ? -1 : 1
     const axU = axisVec(j.axis).map((v) => v * sgn)
     L.push(`    <axis xyz="${axU.map((v) => r6(v)).join(' ')}"/>`)
     // effort and velocity must be real: a zero effort limit means the joint
@@ -7754,7 +8664,7 @@ function toMJCF(design, analysis) {
       const pp = pj && pj.pivot ? pj.pivot : [0, 0, 50]
       const pos = [pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2]].map((v) => r4(v / 1000)).join(' ')
       // same pitch inversion as URDF: studio +angle is −rotation about +y
-      const sgn = (!j.slide && j.axis === 'y') ? -1 : 1
+      const sgn = (!j.slide && (j.axis0 || j.axis) === 'y') ? -1 : 1
       const axis = axisVec(j.axis).map((v) => v * sgn)
       const axisStr = axis.map((v) => r4(v)).join(' ')
       const range = j.slide ? `${r4(j.min / 1000)} ${r4(j.max / 1000)}` : `${r4(j.min)} ${r4(j.max)}`
@@ -7996,7 +8906,7 @@ function bakeVertexAO(mesh, opts) {
  * every ancestor joint via the exact r×F statics from 41-bench. `poseAngles`
  * optionally overrides design.joints[].angle without mutating the design.
  */
-function jointLoadNm(design, mat, poseAngles) {
+function jointLoadNm(design, mat, poseAngles, extras) {
   const joints = design.joints
   const saved = joints.map((j) => j.angle)
   if (poseAngles) joints.forEach((j, i) => { j.angle = poseAngles[i] == null ? j.angle : poseAngles[i] })
@@ -8017,12 +8927,28 @@ function jointLoadNm(design, mat, poseAngles) {
       if (!frameCache.has(jid)) frameCache.set(jid, jointFrameWorld(chains, jid))
       return frameCache.get(jid)
     }
+    // A carried load is weight at the end of the chain, not a bigger machine.
+    // It used to be invisible here: payloadKg changed the BOM and the sizing
+    // checks, but the joints never felt it, so the stall branch could never
+    // fire no matter how much you hung on the gripper.
+    const loads = []
     for (const n of design.nodes) {
-      const nj = n.joint ? byId.get(n.joint) : null
-      if (!nj) continue
-      const w = benchNodeWorld(design, chains, n)
+      if (!n.joint) continue
       const g = benchNodeMassG(design, n, mat) * 9.81e-3 // N
-      if (g <= 0) continue
+      if (g > 0) loads.push({ joint: n.joint, w: benchNodeWorld(design, chains, n), g })
+    }
+    for (const e of extras || []) {
+      if (!e || !(e.massG > 0)) continue
+      // hang it 35mm below the tip node — a gripped block sits under the jaw
+      const host = design.nodes.find((n) => n.joint === e.joint)
+      const base = host ? benchNodeWorld(design, chains, host) : [0, 0, 0]
+      loads.push({ joint: e.joint, w: [base[0], base[1], base[2] - (e.dz || 35)], g: e.massG * 9.81e-3 })
+    }
+    for (const item of loads) {
+      const nj = byId.get(item.joint)
+      if (!nj) continue
+      const w = item.w
+      const g = item.g
       for (const j of ancestorsOf(nj.id)) {
         if (j.slide || j.axis === 'z') continue
         const fr = frameOf(j.id)
@@ -8070,11 +8996,18 @@ function createJointSim(design, analysis) {
   }
   const LOAD_MS = 500
   const SAG_DPS = 22 // °/s a stalled joint creeps toward rest under gravity
+  // The brief's payload is a mass the machine CARRIES, so it belongs in the
+  // load model at the tip — otherwise a 6kg gripper load is free and no joint
+  // can ever stall.
+  const payloadG = Math.max(0, ((design.brief && design.brief.payloadKg) || 0) * 1000)
+  const tipChain = typeof armTipChain === 'function' ? armTipChain(design) : null
+  const tipJoint = (tipChain && tipChain.tipNode && tipChain.tipNode.joint) || (n ? joints[n - 1].id : null)
+  const extras = payloadG > 0 && tipJoint ? [{ joint: tipJoint, massG: payloadG }] : []
 
   function refreshLoad(now) {
     if (now - state._loadAt < LOAD_MS) return
     state._loadAt = now
-    const load = jointLoadNm(design, mat, state.angles)
+    const load = jointLoadNm(design, mat, state.angles, extras)
     let bus = 0
     for (let i = 0; i < n; i++) {
       const j = joints[i]
@@ -8125,6 +9058,17 @@ function createJointSim(design, analysis) {
         const a = state.angles[i]
         const t = state.targets[i]
         const err = t - a
+        // A joint past stall torque cannot hold a pose either: it sags even when
+        // it already sits on its target. Checking "arrived" first let a stalled
+        // joint freeze at the commanded angle, which is the one thing a servo
+        // beyond stall torque does NOT do.
+        if (state.stalled[i]) {
+          const dir = a > 0 ? -1 : 1
+          const sag = Math.min(Math.abs(a), SAG_DPS * dt)
+          if (sag > 1e-9) { state.angles[i] = a + dir * sag; moved = true }
+          state.vel[i] = 0
+          continue
+        }
         if (Math.abs(err) < 0.01) { state.vel[i] = 0; continue }
         if (j.slide) {
           // rail/belt vs leadscrew differ by ~20× — j.slideSpeed carries the
@@ -8137,14 +9081,6 @@ function createJointSim(design, analysis) {
           moved = true
           continue
         }
-        if (state.stalled[i]) {
-          // cannot hold position: creep toward rest (angle 0) under gravity
-          const dir = a > 0 ? -1 : 1
-          state.angles[i] = a + dir * Math.min(Math.abs(a), SAG_DPS * dt)
-          state.vel[i] = 0
-          moved = true
-          continue
-        }
         const part = state.servoKey[i] ? PARTS[state.servoKey[i]] : null
         // Datasheet-shaped torque-speed curve: full rated speed at zero load,
         // easing to ~0 as gravity torque approaches stall — no artificial
@@ -8153,10 +9089,28 @@ function createJointSim(design, analysis) {
         const dps = part && part.speed
           ? (60 / part.speed) * Math.pow(Math.max(0, 1 - Math.min(loadR, 1)), 0.75)
           : 200
-        const maxStep = dps * dt
-        const step = Math.sign(err) * Math.min(Math.abs(err), maxStep)
-        state.angles[i] = a + step
-        state.vel[i] = step / Math.max(dt, 1e-4)
+        // ── inertia, not a rate clamp ─────────────────────────────────────
+        // The joint used to jump straight to its datasheet speed, which reads as
+        // an animation: no mass, no overshoot, no settle. A servo has rotor
+        // inertia and back-EMF, so angular velocity approaches the commanded
+        // speed with a time constant and carries momentum past the target.
+        // TAU is the actuator's electrical+mechanical lag (50ms for a hobby
+        // servo); SETTLE is what is left of the velocity when it crosses.
+        const vCmd = Math.sign(err) * dps
+        const TAU = j.slide ? 0.02 : 0.05
+        let v = state.vel[i] + (vCmd - state.vel[i]) * Math.min(1, dt / TAU)
+        v = Math.max(-dps, Math.min(dps, v))
+        let next = a + v * dt
+        // crossing the target keeps a fraction of the speed for one or two
+        // frames — that is the micro-settling a real joint shows, and it is
+        // bounded so it can never walk away from the command
+        const crossed = (err > 0 && next > t) || (err < 0 && next < t)
+        if (crossed) {
+          next = t
+          v *= j.slide ? 0.15 : 0.35
+        }
+        state.angles[i] = next
+        state.vel[i] = v
         moved = true
       }
       return moved
@@ -8389,7 +9343,16 @@ function createDrive(design, analysis) {
       // rolling resistance + viscous drag: the machine actually stops when you
       // let go, instead of coasting forever on a frictionless floor
       const aRoll = -Math.sign(s.v) * (0.35 + 0.25 * Math.abs(s.v))
-      s.v += Math.max(-4, Math.min(4, F / mNow + aGrav + aRoll)) * dt
+      // Static friction: below the friction angle tanθ = μ a stationary machine
+      // stays put. Without this a parked rover creeps down ANY slope, so "will
+      // it hold on a 20° ramp" could never be answered honestly. The gate has to
+      // run before the integrate — checking afterwards lets one gravity tick
+      // through and the machine is already moving.
+      const aStatic = mu * G * Math.cos(grade)
+      const parked = Math.abs(s.throttle) < 0.02 && Math.abs(s.v) < 0.08 && Math.abs(aGrav) <= aStatic + 1e-9
+      const aG = parked ? 0 : aGrav
+      s.v += Math.max(-4, Math.min(4, F / mNow + aG + aRoll)) * dt
+      if (parked) s.v = 0
 
       const wWant = (wCmd - s.w) / 0.18
       const wMax = 3.2
@@ -9492,6 +10455,7 @@ const DEFAULT_BRIEF = {
 
 const PRESETS = [
   { id: 'iot', label: 'IoT sensor node', brief: { archetype: 'iot', mission: 'a plant sensor that reports soil moisture to my phone', reachMm: 0, payloadKg: 0, battery: 'lipo2s' } },
+  { id: 'drone', label: 'FPV drone', brief: { archetype: 'drone', mission: 'a 5-inch FPV quad that carries a camera for 6 minutes', reachMm: 127, payloadKg: 0.2, battery: 'lipo4s' } },
   { id: 'pcb', label: 'Controller board', brief: { archetype: 'pcb', mission: 'a 120mm controller board: ESP32-S3, climate sensor, OLED, power', reachMm: 120, payloadKg: 0 } },
   { id: 'arm', label: 'Pick & place arm', brief: { archetype: 'arm', mission: '5-DoF arm that sorts 3D-printed parts into bins', payloadKg: 0.8, reachMm: 420, dof: 5 } },
   { id: 'rover', label: 'Survey rover', brief: { archetype: 'rover', mission: '4WD rover with a camera mast that maps a room', payloadKg: 2, wheelMm: 100 } },
@@ -9501,6 +10465,7 @@ const PRESETS = [
   { id: 'robot', label: 'Full robot', brief: { archetype: 'robot', mission: 'mobile manipulator: 4WD base, 5-DoF arm, camera head, 1kg payload', payloadKg: 1, reachMm: 450, wheelMm: 130, battery: 'lipo3s' } },
   { id: 'desk', label: 'ESP32 desk device', brief: { archetype: 'gadget', mission: 'ESP32 desk clock with temperature and humidity on an OLED', reachMm: 0, payloadKg: 0 } },
   { id: 'gantry', label: 'Full-scale gantry', brief: { archetype: 'gantry', mission: '1m gantry mill that cuts plywood, belts XY, leadscrew Z', reachMm: 1000, payloadKg: 2, battery: 'pack3s' } },
+  { id: 'scene', label: 'Workshop scene', brief: { archetype: 'scene', mission: 'a lineup: pick-and-place arm, survey rover and a sensor node sharing one bench', scene: SCENE_DEFAULT } },
   // The spec card: nodes/joints ARE the design — agents author these through
   // rigforge_build, humans through build codes. This starter is a real machine
   // (pan-tilt survey mast) so the card is never an empty promise.
@@ -9527,27 +10492,88 @@ const PRESETS = [
 
 // Same ladder, but it admits when nothing matched — the difference between
 // "I heard you" and "here is a guess", which the UI must not blur.
+/**
+ * Which machine does this sentence name?
+ *
+ * This used to be first-rule-wins, which means the ORDER of the list silently
+ * decides the answer: "a robot dog that carries tools" hit the quadruped rule
+ * only because it happened to come before rover, and one stray word ("workshop")
+ * could drag a vacuum into the scene builder. A person describing a machine says
+ * several things at once, so every archetype now scores its own evidence and the
+ * strongest reading wins. Ties keep list order, which is roughly specialisation
+ * order (a lineup is more specific than a rover).
+ */
+const ARCH_TERMS = [
+  ['scene', [
+    /\b(?:two|three|four|five|several|multiple|a few)\b[^.]{0,24}\b(?:robots?|machines?|arms?|rovers?|drones?)\b/,
+    /lineup|line.?up|assembly line|production line|fleet of|bench of machines/,
+  ]],
+  ['drone', [
+    /\bdrones?\b/, /quad.?copter/, /\bquad\b/, /multirotor|hexacopter/,
+    /\bfpv\b/, /\buav\b/, /flying|airborne/, /propellers?|copter/,
+  ]],
+  ['gantry', [
+    /gantry/, /\bcnc\b/, /router|plotter/, /\bmill\b/, /laser cut/,
+    /full.?scale|metre class|meter class/, /overhead/, /3.?axis machin/,
+  ]],
+  ['pcb', [
+    /\bpcb\b/, /circuit board|controller board/, /breakout|carrier board/,
+    /schematic|gerber/, /(custom|my own|design .{0,10}) ?board/,
+    /board with (a|an|the)?\s*(screen|sensor|chip|relay)/,
+  ]],
+  ['iot', [
+    /\biot\b/, /sensor node/, /thermostat|weather station/, /plant|moisture/,
+    /logger|beacon|tracker/, /\btag\b/, /door sensor|air quality/,
+  ]],
+  ['humanoid', [ /humanoid/, /biped|two.?leg/, /android|mannequin/ ]],
+  ['robot', [
+    /full robot|whole robot/, /mobile manipulator/,
+    /robot arm on a (rover|base|chassis)/, /drive.*(and|&).*(grab|pick)/,
+    // wheels AND an arm is the definition of a mobile manipulator — two terms so
+    // it outscores the bare \barm\b rule it would otherwise tie with
+    /wheels?[^.]{0,30}\barm\b/, /\barm\b[^.]{0,30}wheels?/,
+    /base[^.]{0,20}\barm\b/,
+  ]],
+  ['quadruped', [ /quadruped|quad pod/, /four.?leg/, /walking|\bdog\b|trot/ ]],
+  ['gripper', [
+    /gripper|claw|\bjaw\b/, /end.?effector/, /\bgrab\b|clamp|pinch|squeeze/,
+    /hold (an? )?(egg|cup|block)/,
+  ]],
+  ['arm', [
+    /\barm\b/, /manipulator/, /pick.?(and|&).?place/, /[56].?dof/, /delta/,
+    /\bsort(s|ing|ed)?\b/, /\bweld(s|ing)?\b/, /assembly robot/,
+  ]],
+  ['rover', [
+    /rover/, /\bcar\b|robot car/, /\btank\b/, /wheels?|mecanum/, /\bdrive\b|chassis/,
+    /vacuum|roomba|sweeper/, /mower|lawn|tractor/,
+  ]],
+]
+
 function matchArchetype(text) {
   const t = String(text || '').toLowerCase()
-  const rules = [
-    ['gantry', /gantry|cnc|router|mill\b|plotter|laser cut|full.?scale|metre class|meter class|overhead|3.?axis machin/],
-    ['pcb', /\bpcb\b|circuit board|controller board|breakout|carrier board|schematic|gerber|(custom|my own|design .{0,10}) ?board|board with (a|an|the)?\s*(screen|sensor|chip|relay)/],
-    ['iot', /iot|sensor node|thermostat|weather station|plant|logger|beacon|tracker|tag\b|door sensor|air quality/],
-    ['humanoid', /humanoid|biped|two.?leg|android|mannequin/],
-    ['robot', /full robot|mobile manipulator|robot arm on a (rover|base|chassis)|drive.*(and|&).*(grab|pick)|whole robot/],
-    ['quadruped', /quadruped|quad pod|four.?leg|walking|dog\b|trot/],
-    ['gripper', /gripper|claw|jaw|end.?effector|grab|clamp|pinch|squeeze|hold (an? )?(egg|cup|block)/],
-    ['arm', /\barm\b|manipulator|pick.?(and|&).?place|6.?dof|5.?dof|delta/],
-    ['rover', /rover|car\b|robot car|tank|wheels?|mecanum|drive|chassis/],
-  ]
-  for (const [id, re] of rules) if (re.test(t)) return { id, archetype: id, confident: true, matched: true }
+  let best = null
+  ARCH_TERMS.forEach(([id, terms], order) => {
+    let score = 0
+    for (const re of terms) if (re.test(t)) score += 1
+    if (!score) return
+    // strict >, so an earlier (more specialised) archetype wins a tie
+    if (!best || score > best.score) best = { id, archetype: id, score, order, confident: score >= 2, matched: true }
+  })
+  if (best) return best
   // "a robot that carries 40 kg of soil" names no chassis, but it is plainly a
   // load carrier: catching it here beats building an enclosure and calling it a
   // misunderstanding
   if (/(carry|carries|carrying|haul|hauls|transport|transports|pull|pulls|tow|tows|move|moves|shift|shifts|drag|drags)\b[^.]{0,24}\d+\s*(kg|kilo|g\b)/.test(t)) {
-    return { id: 'rover', archetype: 'rover', confident: true, matched: true }
+    return { id: 'rover', archetype: 'rover', confident: true, matched: true, score: 1, order: 99 }
   }
-  return { id: 'gadget', archetype: 'gadget', confident: false, matched: false }
+  // The plainest request in the product's whole vocabulary — "a robot" — fell
+  // through to gadget and built a desk enclosure. Every specific rule has had its
+  // turn by now (including the load-carrier rule above), so anything still
+  // unmatched that says "robot" is one.
+  if (/\brobots?\b/.test(t)) {
+    return { id: 'robot', archetype: 'robot', confident: true, matched: true, score: 1, order: 90 }
+  }
+  return { id: 'gadget', archetype: 'gadget', confident: false, matched: false, score: 0, order: 99 }
 }
 
 function detectArchetype(text) {
@@ -9575,6 +10601,18 @@ function parseBrief(text) {
   if (mm && !(out.wheelMm && parseInt(mm[1], 10) === out.wheelMm)) out.reachMm = parseInt(mm[1], 10)
   const cm = text.match(/(\d{1,3})\s*cm/i)
   if (!mm && cm) out.reachMm = parseInt(cm[1], 10) * 10
+  // Metres and inches are how most of the world actually specifies a machine.
+  // Only mm/cm were understood, so "a 2m gantry" and "a 7 inch drone" silently
+  // kept the default size — the sentence named a size and the design ignored it.
+  const metres = text.match(/(\d+(?:[.,]\d+)?)\s*(?:m\b(?!m)|metres?\b|meters?\b)/i)
+  if (!mm && !cm && metres) out.reachMm = Math.round(parseFloat(metres[1].replace(',', '.')) * 1000)
+  const inchRaw = text.match(/(\d+(?:[.,]\d+)?)\s*(?:inch(?:es)?|in\b|")/i)
+  if (inchRaw) {
+    const inchMm = Math.round(parseFloat(inchRaw[1].replace(',', '.')) * 25.4)
+    // on a flying machine the inch number IS the prop size — "a 7 inch drone"
+    if (out.archetype === 'drone') out.propMm = clamp(inchMm, 90, 220)
+    else if (!mm && !cm && !metres) out.reachMm = inchMm
+  }
   const dof = text.match(/([3-6])\s*(?:dof|degrees? of freedom|axis)/i)
   if (dof) out.dof = parseInt(dof[1], 10)
   if (/petg/i.test(text)) out.material = 'petg'
@@ -9598,7 +10636,9 @@ function composeDesign(brief) {
   const b = { ...DEFAULT_BRIEF, ...brief }
   const key = JSON.stringify(b)
   if (cache.has(key)) return cache.get(key)
-  const design = b.archetype === 'pcb' ? buildPcb(b)
+  const design = b.archetype === 'scene' ? buildScene(b)
+    : b.archetype === 'drone' ? buildDrone(b)
+    : b.archetype === 'pcb' ? buildPcb(b)
     : b.archetype === 'iot' ? buildIot(b)
     : b.archetype === 'gantry' ? buildGantry(b)
     : b.archetype === 'custom' ? buildCustom(b)
@@ -10343,6 +11383,101 @@ function createAutotest(teleop, arms) {
   return subs.length === 1 ? subs[0].at : sequenceAutotest(subs)
 }
 
+// ── scale: a person, standing next to the machine ───────────────────────────
+// Every number in this product is in millimetres, and millimetres are not a
+// unit anyone can feel. A 1750mm human silhouette beside the design turns
+// "568 × 150 × 121 mm" into "knee height" or "taller than you", which is the
+// question people actually ask when they look at a CAD render.
+//
+// Drawn as a wireframe out of the same line buffer as the bench overlay: no new
+// render path, no fake studio props, just a figure at true scale. If the figure
+// and the machine disagree, one of them is lying, and that is worth seeing.
+
+const SCALE_HUMAN_MM = 1750
+// How far past the machine's own bounding box the figure reaches: gap + half a
+// shoulder width + the ladder. The camera has to frame this or the reference is
+// drawn off-screen, which is the same as not drawing it.
+const SCALE_EXTRA_MM = 820
+
+// Segment boxes for a 1750mm adult, roughly 7.5 heads. [w, d, h, x, y, z]
+const SCALE_PARTS = [
+  [180, 180, 220, 0, 0, 1640], // head
+  [90, 90, 60, 0, 0, 1500], // neck
+  [400, 220, 480, 0, 0, 1240], // chest
+  [340, 200, 140, 0, 0, 940], // hips
+  [110, 110, 320, 255, 0, 1180], // upper arm R
+  [110, 110, 320, -255, 0, 1180], // upper arm L
+  [100, 100, 300, 285, 0, 880], // forearm R
+  [100, 100, 300, -285, 0, 880], // forearm L
+  [150, 150, 430, 105, 0, 680], // thigh R
+  [150, 150, 430, -105, 0, 680], // thigh L
+  [130, 130, 430, 105, 0, 250], // shin R
+  [130, 130, 430, -105, 0, 250], // shin L
+  [110, 240, 80, 105, 30, 40], // foot R
+  [110, 240, 80, -105, 30, 40], // foot L
+]
+
+const SCALE_EDGES = [
+  [0, 1], [1, 3], [3, 2], [2, 0], // bottom face
+  [4, 5], [5, 7], [7, 6], [6, 4], // top face
+  [0, 4], [1, 5], [2, 6], [3, 7], // verticals
+]
+
+/**
+ * Wireframe figure standing beside the design, plus a 1m tick ladder at its
+ * feet so the eye has something to count. Returns the same {data, verts}
+ * shape the GL overlay pass expects: interleaved x,y,z,r,g,b, GL_LINES.
+ */
+function scaleFigureOverlay(nodes, opts) {
+  if (!nodes || !nodes.length) return null
+  const height = (opts && opts.heightMm) || SCALE_HUMAN_MM
+  const k = height / SCALE_HUMAN_MM
+  const b = boundsOf(nodes)
+  if (!Number.isFinite(b.min[0])) return null
+  const gap = (opts && opts.gapMm) || 320
+  const ox = b.max[0] + gap + 300 * k
+  const oy = (b.min[1] + b.max[1]) / 2
+  const floor = Math.min(0, b.min[2])
+  const col = [0.42, 0.72, 0.92]
+
+  const arr = []
+  const seg = (a, c) => {
+    arr.push(a[0], a[1], a[2], col[0], col[1], col[2], c[0], c[1], c[2], col[0], col[1], col[2])
+  }
+  for (const [w, d, h, x, y, z] of SCALE_PARTS) {
+    const hw = (w / 2) * k
+    const hd = (d / 2) * k
+    const hh = (h / 2) * k
+    const cx = ox + x * k
+    const cy = oy + y * k
+    const cz = floor + z * k
+    const corner = [
+      [cx - hw, cy - hd, cz - hh], [cx + hw, cy - hd, cz - hh],
+      [cx + hw, cy + hd, cz - hh], [cx - hw, cy + hd, cz - hh],
+      [cx - hw, cy - hd, cz + hh], [cx + hw, cy - hd, cz + hh],
+      [cx + hw, cy + hd, cz + hh], [cx - hw, cy + hd, cz + hh],
+    ]
+    for (const [i, j] of SCALE_EDGES) seg(corner[i], corner[j])
+  }
+
+  // 1m ladder behind the figure: ten ticks, the 500mm one longer
+  const lx = ox - 420 * k
+  for (let i = 0; i <= 10; i += 1) {
+    const z = floor + i * 100 * k
+    const len = i % 5 === 0 ? 150 * k : 70 * k
+    seg([lx, oy, z], [lx + len, oy, z])
+  }
+  seg([lx, oy, floor], [lx, oy, floor + height])
+
+  return { data: new Float32Array(arr), verts: arr.length / 6 }
+}
+
+/** Total height of the emitted figure, for tests and for the HUD. */
+function scaleFigureHeight(opts) {
+  const k = ((opts && opts.heightMm) || SCALE_HUMAN_MM) / SCALE_HUMAN_MM
+  return 1750 * k
+}
+
 // ── viewport: a software 3D renderer, because a CAD view cannot be a DIV ────
 // Painter's algorithm on 2D canvas: sub-millisecond for these meshes, no
 // WebGL context to lose, no three.js to ship. Shading is a three-light studio
@@ -10387,6 +11522,10 @@ const MAT = {
   steel: { alb: L(150, 164, 178), spec: 0.75, shine: 60, metal: 1.0, glow: 0, rough: 0.3 },
   brass: { alb: L(226, 182, 96), spec: 0.8, shine: 64, metal: 1.0, glow: 0, rough: 0.28 },
   pcb: { alb: L(26, 112, 82), spec: 0.25, shine: 44, metal: 0.0, glow: 0.05, rough: 0.5 },
+  // a board reads as a board when you can see copper and white ink on it
+  copper: { alb: L(198, 108, 44), spec: 0.35, shine: 30, metal: 0.1, glow: 0.08, rough: 0.55 },
+  silk: { alb: L(238, 240, 236), spec: 0.12, shine: 18, metal: 0.0, glow: 0, rough: 0.75 },
+  pcbblue: { alb: L(22, 46, 96), spec: 0.3, shine: 40, metal: 0.0, glow: 0.03, rough: 0.5 },
   rubber: { alb: L(38, 41, 46), spec: 0.06, shine: 12, metal: 0.0, glow: 0, rough: 0.9 },
   glass: { alb: L(128, 226, 246), spec: 0.9, shine: 96, metal: 0.1, glow: 0.18, rough: 0.12 },
   servo: { alb: L(60, 72, 98), spec: 0.34, shine: 40, metal: 0.15, glow: 0, rough: 0.45 },
@@ -10487,6 +11626,27 @@ function project(p, cam, target, w, h) {
   const f = ((w < h ? w : h) * 0.9) / (cam.dist > 1 ? cam.dist : 1)
   const s = cam.ortho ? f : f * (cam.dist / (depth > 1 ? depth : 1))
   return { x: w / 2 + vx * s, y: h / 2 - vy * s, depth }
+}
+
+/**
+ * Where a screen pixel lands on a horizontal plane at height z0. This is the
+ * inverse of project() for the one case dragging needs: the user's pointer is
+ * a ray, and the part lives on a plane, so they meet in exactly one place.
+ */
+function unprojectToPlane(px, py, z0, cam, target, w, h) {
+  const b = cam._basis || camBasis(cam, target)
+  const f = ((w < h ? w : h) * 0.9) / (cam.dist > 1 ? cam.dist : 1)
+  const dx = (px - w / 2) / (f * cam.dist)
+  const dy = -(py - h / 2) / (f * cam.dist)
+  const dir = [
+    -b.back[0] + b.x[0] * dx + b.y[0] * dy,
+    -b.back[1] + b.x[1] * dx + b.y[1] * dy,
+    -b.back[2] + b.x[2] * dx + b.y[2] * dy,
+  ]
+  if (Math.abs(dir[2]) < 1e-6) return null
+  const t = (z0 - b.eye[2]) / dir[2]
+  if (t <= 0) return null
+  return [b.eye[0] + dir[0] * t, b.eye[1] + dir[1] * t]
 }
 
 /** Material for a triangle, with the multicolour-print tint applied to shells. */
@@ -10770,6 +11930,7 @@ function meshData(mesh) {
       let ay = 0
       let az = 0
       for (const j of list) {
+        if (mesh[j].node !== mesh[i].node || mesh[j].mat !== mesh[i].mat) continue
         const ox = faceN[j * 3]
         const oy = faceN[j * 3 + 1]
         const oz = faceN[j * 3 + 2]
@@ -11321,22 +12482,35 @@ function scaleOf(dims) {
   return n === 1 ? '1:1' : `1:${n}`
 }
 
-function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus }) {
+function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, onGrab, onMoveNode, onDropNode, movedCount, onResetMoves }) {
   const ref = useRef(null)
   const glRef = useRef(null)
   const paintRef = useRef(null)
-  const fallback = useRef(false)
+  const [software, setSoftware] = useState(false)
+  const [picked, setPicked] = useState(null)
+  const bounds = useMemo(() => mesh.length ? boundsOfMesh(mesh) : null, [mesh])
+  // Context type is fixed by the first successful getContext. A fresh DOM
+  // canvas is required even if WebGL failed halfway through initialization.
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv || software) return undefined
+    const lost = (event) => {
+      event.preventDefault()
+      globalThis.__rfGL = 'WebGL context lost'
+      setSoftware(true)
+    }
+    cv.addEventListener('webglcontextlost', lost)
+    return () => {
+      cv.removeEventListener('webglcontextlost', lost)
+      glRef.current?.dispose()
+      glRef.current = null
+    }
+  }, [software])
   const target = useMemo(() => {
     if (focus) return focus
-    if (!mesh.length) return [0, 0, 120]
-    const min = [Infinity, Infinity, Infinity]
-    const max = [-Infinity, -Infinity, -Infinity]
-    for (const t of mesh) for (const p of t.pts) for (let i = 0; i < 3; i += 1) {
-      if (p[i] < min[i]) min[i] = p[i]
-      if (p[i] > max[i]) max[i] = p[i]
-    }
-    return [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]
-  }, [mesh, focus])
+    if (!bounds) return [0, 0, 120]
+    return bounds.min.map((v, i) => (v + bounds.max[i]) / 2)
+  }, [bounds, focus])
 
   useEffect(() => {
     const cv = ref.current
@@ -11348,7 +12522,8 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
     // canvas path stays as the fallback for a context the plugin cannot get.
     const paint = () => {
       raf = 0
-      if (!fallback.current) {
+      if (software) return drawScene(cv, mesh, cam, target, opts)
+      try {
         if (!glRef.current) glRef.current = createGLRenderer(cv)
         const r = glRef.current
         if (r && r.ok) {
@@ -11361,41 +12536,44 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
           }
           const data = mesh.length ? meshData(mesh) : null
           const tints = data && opts.colour !== false ? data.tints : null
-          // filament tints are 0-255 sRGB; mixing them into a linear albedo has
-          // to happen in linear light or every printed part turns flat grey
+          // FILAMENT and MAT both store linear RGB.
           globalThis.__rfTints = tints ? tints.size : -1
+          const selected = picked?.node
           const matOf = (t) => {
-            const m = MAT[t.mat] || MAT.shell
-            if (picked && picked.node && t.node === picked.node) {
-              return {
-                alb: [Math.min(1, m.alb[0] * 1.25 + 0.10), Math.min(1, m.alb[1] * 1.2 + 0.08), Math.min(1, m.alb[2] * 1.15 + 0.06)],
-                rough: m.rough, metal: m.metal, glow: 0.16, printed: true,
-              }
-            }
-            const tint = tints && t.mat === 'shell' ? tints.get(t.node) : null
-            if (!tint) return m
-            const k = 0.82
-            const tl = tint.map((c) => srgbToLin(c))
-            return {
-              alb: [
-                m.alb[0] * (1 - k) + tl[0] * k,
-                m.alb[1] * (1 - k) + tl[1] * k,
-                m.alb[2] * (1 - k) + tl[2] * k,
-              ],
-              rough: m.rough, metal: m.metal, glow: m.glow, spec: m.spec, shine: m.shine, printed: true,
-            }
+            const m = materialFor(t, tints?.get(t.node))
+            if (!selected || t.node !== selected) return m
+            return { ...m, alb: m.alb.map(c => Math.min(1, c * 1.2 + 0.08)), glow: 0.16 }
           }
-          r.draw(mesh, cam, opts, matOf, boundsOfMesh(mesh), overlay)
+          r.draw(mesh, cam, opts, matOf, bounds, overlay, selected)
           return
         }
-        fallback.current = true
+        setSoftware(true)
+        return
+      } catch (error) {
+        globalThis.__rfGL = error.message
+        setSoftware(true)
+        return
       }
-      drawScene(cv, mesh, cam, target, opts)
     }
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(paint)
     }
     paintRef.current = schedule
+    // the fly-through drives the camera object in place and repaints directly:
+    // pushing a React state update at 60Hz re-rendered the whole studio and cost
+    // us 46 of the 60 frames a second
+    globalThis.__rfPaint = () => { cam._basis = null; schedule() }
+    globalThis.__rfCam = () => ({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist })
+    // a probe for tests and for the interaction harness: what is under this pixel
+    globalThis.__rfPick = (px, py) => {
+      const cv = ref.current
+      if (!cv || !glRef.current || !glRef.current.pick) return null
+      const r = cv.getBoundingClientRect()
+      const hit = glRef.current.pick(mesh, px * (cv.width / r.width), py * (cv.height / r.height))
+      if (!hit) return null
+      const node = design.nodes.find((n) => n.id === hit.node)
+      return { node: hit.node, mat: hit.mat, grabbable: !!(node && !node.joint) }
+    }
     schedule()
     const ro = new ResizeObserver(schedule)
     ro.observe(cv)
@@ -11403,14 +12581,14 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
       ro.disconnect()
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [mesh, cam, target, opts])
+  }, [mesh, cam, target, opts, software, picked, overlay, bounds])
 
   // Occlusion is baked on idle, ~350 ms after the last change: the ray cast costs
   // a few hundred milliseconds on a real mesh, and dragging a joint has to stay
   // at frame rate. Until it lands the view is simply unoccluded.
   useEffect(() => {
     const cv = ref.current
-    if (!cv || !mesh.length) return undefined
+    if (software || !cv || !mesh.length) return undefined
     let cancelled = false
     const run = () => {
       if (cancelled) return
@@ -11432,16 +12610,67 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
       cancelled = true
       clearTimeout(timer)
     }
-  }, [mesh])
+  }, [mesh, software])
 
   const drag = useRef(null)
-  const [picked, setPicked] = useState(null)
+
+  // the drag state carries which kind of drag it is: an orbit of the camera, or
+  // a part being carried. A part under the pointer before the button went down
+  // is a grabbable thing — that is the hand.
+  const grab = useRef(null)
+
+  const nodeUnder = (e) => {
+    const cv = ref.current
+    if (!cv || !glRef.current || !glRef.current.pick) return null
+    const rect = cv.getBoundingClientRect()
+    const px = (e.clientX - rect.left) * (cv.width / rect.width)
+    const py = (e.clientY - rect.top) * (cv.height / rect.height)
+    const hit = glRef.current.pick(mesh, px, py)
+    if (!hit) return null
+    return design.nodes.find((n) => n.id === hit.node && !n.joint) || null
+  }
 
   const onDown = (e) => {
+    const node = nodeUnder(e)
+    if (node) {
+      grab.current = {
+        node,
+        z0: node.pos[2],
+        rect: ref.current.getBoundingClientRect(),
+        start: unprojectToPlane(
+          e.clientX - ref.current.getBoundingClientRect().left,
+          e.clientY - ref.current.getBoundingClientRect().top,
+          node.pos[2], cam, target, ref.current.width, ref.current.height,
+        ),
+        last: null,
+      }
+      if (onGrab) onGrab(node.id)
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      e.preventDefault()
+      return
+    }
     drag.current = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: 0, cx: e.clientX, cy: e.clientY }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const onMove = (e) => {
+    const g = grab.current
+    if (g) {
+      const cv = ref.current
+      const rect = g.rect
+      const p = unprojectToPlane(
+        e.clientX - rect.left, e.clientY - rect.top,
+        g.z0, cam, target, cv.width, cv.height,
+      )
+      if (!p || !g.start) return
+      // 1mm snap: a part that cannot sit on the integer millimetre is a part
+      // you cannot dimension, and this is a drawing, so the grid is the truth
+      const dx = Math.round(p[0] - g.start[0])
+      const dy = Math.round(p[1] - g.start[1])
+      if (g.last && g.last[0] === dx && g.last[1] === dy) return
+      g.last = [dx, dy]
+      if (onMoveNode) onMoveNode(g.node.id, dx, dy)
+      return
+    }
     const d = drag.current
     if (!d) return
     const dx = e.clientX - d.x
@@ -11454,10 +12683,22 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
     })
   }
   const onUp = (e) => {
+    if (grab.current) {
+      const g = grab.current
+      grab.current = null
+      if (g.last && (g.last[0] !== 0 || g.last[1] !== 0) && onDropNode) onDropNode(g.node.id, g.last[0], g.last[1])
+      // a press with no movement is still a click: it opens the inspector
+      else inspectAt(e)
+      return
+    }
     const d = drag.current
     drag.current = null
     // a click, not a drag: pick the part under the pointer
-    if (!d || d.moved > 5 || !glRef.current || !glRef.current.pick) return
+    if (!d || d.moved > 5) return
+    inspectAt(e)
+  }
+  const inspectAt = (e) => {
+    if (!glRef.current || !glRef.current.pick) return
     const cv = ref.current
     if (!cv) return
     const rect = cv.getBoundingClientRect()
@@ -11499,6 +12740,7 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
 
   return h('div', { style: S.viewWrap },
     h('canvas', {
+      key: software ? 'software' : 'gpu',
       ref,
       // A canvas is a picture of a machine, not a widget: give it a name and a
       // description so a screen reader announces it instead of skipping it, and
@@ -11536,6 +12778,12 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
       h('div', { style: S.chipHint }, 'click the part again to clear'),
     ) : null,
     h('div', { style: S.viewTitle, 'data-rf': 'viewtitle' }, design.title, h('span', { style: S.viewSub }, ' — ', design.subtitle)),
+    // what you moved, and the way back. A part you can carry but not put back is
+    // a trap, not a tool.
+    movedCount ? h('div', { style: S.moveChip, 'data-rf': 'movedchip' },
+      h('span', {}, `${movedCount} part${movedCount > 1 ? 's' : ''} moved · mass and checks recomputed`),
+      h('button', { style: S.moveChipBtn, onClick: onResetMoves, title: 'put everything back' }, 'RESET'),
+    ) : null,
     // Drawing title block, bottom right: drawing number, revision, scale,
     // units and tolerance, material and the review state. This is what turns a
     // viewport into a sheet an engineer can hand to a client.
@@ -11548,7 +12796,13 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
       h('div', { style: S.tbRow }, h('span', { style: S.tbKey }, 'SHEET'), h('span', { style: S.tbVal }, '1/1')),
       h('div', { style: S.tbRow }, h('span', { style: S.tbKey }, 'SCALE'), h('span', { style: S.tbVal }, scaleOf(dims))),
       h('div', { style: S.tbRow }, h('span', { style: S.tbKey }, 'UNITS'), h('span', { style: S.tbVal }, 'mm · tol ±0.2')),
-      h('div', { style: S.tbRow }, h('span', { style: S.tbKey }, 'MATERIAL'), h('span', { style: S.tbVal }, `${(analysis && analysis.print.material ? analysis.print.material.name : 'PETG')} (FDM)`)),
+      // A board is FR4 with copper and ENIG, not a 3D-printed part: the title block
+      // on a PCB drawing that says "PETG (FDM)" is simply wrong, and it is the
+      // first thing a hardware person reads.
+      h('div', { style: S.tbRow }, h('span', { style: S.tbKey }, 'MATERIAL'),
+        h('span', { style: S.tbVal }, design.pcb
+          ? 'FR4 1.6mm · 2 layers · ENIG'
+          : `${(analysis && analysis.print.material ? analysis.print.material.name : 'PETG')} (FDM)`)),
       h('div', { style: S.tbRow },
         h('span', { style: S.tbKey }, 'STATUS'),
         h('span', { style: { ...S.tbVal, color: (analysis && analysis.checks.some((c) => c.level === 'fail')) ? C.red : (analysis && analysis.checks.some((c) => c.level === 'warn')) ? C.amber : C.green } },
@@ -11564,9 +12818,8 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus })
 // of that is available in the browser itself, so this file talks to WebGL2
 // directly — no three.js, which a plugin is not allowed to import anyway.
 //
-// What it draws: the same triangles the STL exporter writes, flat-shaded (a
-// machined part has facets; smoothing them is what made it look like clay),
-// lit by a three-point rig plus a hemisphere, with a cast shadow on a studio
+// The same triangles as the STL, with crease-aware normals shared with
+// the CPU renderer, a three-point rig and shadows on the studio
 // floor. If the context cannot be created the caller keeps the 2D renderer.
 
 const GL_VS = `#version 300 es
@@ -11707,6 +12960,8 @@ float spec(vec3 n, vec3 l, vec3 v, float rough) {
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(uEye - vWorld);
+  // Imported parts can have opposite winding within a single assembly.
+  if (dot(n, v) < 0.0) n = -n;
   vec3 albedo = vMat.rgb;
   float rough = clamp(vSurf.x, 0.06, 1.0);
 
@@ -11786,7 +13041,7 @@ void main() {
   // puts a real edge highlight on a silhouette.
   vec3 envLin = pow(max(env, vec3(0.0)), vec3(2.2)) * 6.0;
   float fresnelEnv = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  vec3 reflection = envLin * mix(fresnelEnv, 1.0, metal) * (1.0 - rough * 0.55);
+  vec3 reflection = envLin * mix(vec3(fresnelEnv), albedo, metal) * (1.0 - rough * 0.55);
 
   // Bounce: the floor throws light back up at everything, tinted by what the
   // machine is made of. Without it the underside of every part is dead black and
@@ -11799,6 +13054,7 @@ void main() {
   // is per-vertex, done once per build on the CPU, and cached by mesh identity.
   // It damps the diffuse/ambient terms only — reflections and the key stay crisp.
   float occ = mix(1.0, clamp(vAO, 0.0, 1.0), 0.8);
+  specular *= mix(vec3(1.0), albedo, metal);
   vec3 color = diffuse * (0.42 + 0.58 * occ) + ambient * occ + specular + reflection + bounce + albedo * glow;
   color = aces(color * 1.0);
   fragColor = vec4(toSRGB(color), 1.0);
@@ -12012,11 +13268,19 @@ function compile(gl, type, src) {
 
 function program(gl, vs, fs) {
   const p = gl.createProgram()
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs))
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs))
-  gl.linkProgram(p)
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
-  return p
+  try {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = compile(gl, type, source)
+      gl.attachShader(p, shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(p)
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p))
+    return p
+  } catch (error) {
+    gl.deleteProgram(p)
+    throw error
+  }
 }
 
 const M4 = {
@@ -12089,11 +13353,6 @@ M4.inverse = (m) => {
   return o
 }
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-
 /** Linear colour for a material, mirroring the 2D table but as floats. */
 /** FILAMENT tints are 0-255 sRGB; MAT albedo is already linear. */
 function toLin(rgb) {
@@ -12111,7 +13370,7 @@ function matParams(m) {
     rough: m.rough != null ? m.rough : 0.5,
     metal: m.metal || 0,
     glow: m.glow || 0,
-    printed: m.printed != null ? m.printed : (m.metal || 0) < 0.5,
+    printed: m.printed === true,
   }
 }
 
@@ -12134,6 +13393,7 @@ function createGLRenderer(canvas) {
     depthProg = program(gl, DEPTH_VS, DEPTH_FS)
     lineProg = program(gl, LINE_VS, LINE_FS)
   } catch (e) {
+    for (const prog of [meshProg, floorProg, depthProg, lineProg]) if (prog) gl.deleteProgram(prog)
     globalThis.__rfGL = e.message
     return { ok: false, draw() {}, dispose() {}, error: e.message }
   }
@@ -12144,10 +13404,8 @@ function createGLRenderer(canvas) {
 
   const vao = gl.createVertexArray()
   const vbo = gl.createBuffer()
-  const ibo = gl.createBuffer()
   const floorVao = gl.createVertexArray()
   const floorVbo = gl.createBuffer()
-  const floorIbo = gl.createBuffer()
   const lineVao = gl.createVertexArray()
   const lineVbo = gl.createBuffer()
 
@@ -12172,10 +13430,10 @@ function createGLRenderer(canvas) {
   let aoMesh = null
   let aoData = null
   let lastFrame = null
-  let baseDist = 0
   let uniqueAlbedos = 0
-  let floorReady = false
-  let lastKey = ''
+  let floorExtent = 0
+  let uploaded = null
+  let uploads = 0
 
   function buildFloor(extent) {
     const v = new Float32Array([
@@ -12187,10 +13445,10 @@ function createGLRenderer(canvas) {
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
-    floorReady = true
+    floorExtent = extent
   }
 
-  function uploadMesh(mesh, matOf, centre) {
+  function uploadMesh(mesh, matOf) {
     // occlusion arrives asynchronously: the bake is ~0.4 s on a real mesh, so it
     // runs on idle after the user stops dragging, and the frame simply draws
     // unoccluded until it lands
@@ -12203,37 +13461,22 @@ function createGLRenderer(canvas) {
     const tri = mesh.length
     const stride = 3 + 3 + 4 + 3 + 1
     const data = new Float32Array(tri * 3 * stride)
-    // Which way do the faces point? Meshes arrive from several generators, so
-    // the winding is not guaranteed; measure it against the model centre once
-    // and flip the whole set if it is consistently inward, rather than guessing
-    // per face.
-    let sign = 0
-    const normals = new Array(tri)
-    for (let i = 0; i < tri; i += 1) {
-      const [a, b, c] = mesh[i].pts
-      const n = norm(cross(sub(b, a), sub(c, a)))
-      normals[i] = n
-      const cen = [(a[0] + b[0] + c[0]) / 3 - centre[0], (a[1] + b[1] + c[1]) / 3 - centre[1], (a[2] + b[2] + c[2]) / 3 - centre[2]]
-      sign += dot(n, cen) >= 0 ? 1 : -1
-    }
-    const flip = sign < 0 ? -1 : 1
-
+    const normals = meshData(mesh).cornerN
     const seen = new Set()
     let o = 0
     for (let i = 0; i < tri; i += 1) {
       const t = mesh[i]
       const [a, b, c] = t.pts
-      const raw = normals[i]
-      const n = [raw[0] * flip, raw[1] * flip, raw[2] * flip]
       const m = matParams(matOf(t))
       seen.add(m.alb.map((c) => c.toFixed(2)).join(','))
       const corners = [a, b, c]
       for (let cornerIndex = 0; cornerIndex < 3; cornerIndex += 1) {
         const p = corners[cornerIndex]
         data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]
-        data[o++] = n[0]; data[o++] = n[1]; data[o++] = n[2]
+        const j = i * 9 + cornerIndex * 3
+        data[o++] = normals[j]; data[o++] = normals[j + 1]; data[o++] = normals[j + 2]
         data[o++] = m.alb[0]; data[o++] = m.alb[1]; data[o++] = m.alb[2]; data[o++] = m.glow
-        data[o++] = m.rough; data[o++] = m.metal; data[o++] = m.printed ? 1 : 0
+        data[o++] = m.rough; data[o++] = m.metal; data[o++] = (m.printed || t.mat === 'shell') ? 1 : 0
         data[o++] = aoAttr ? aoAttr[i * 3 + cornerIndex] : 1
       }
     }
@@ -12252,7 +13495,7 @@ function createGLRenderer(canvas) {
 
   return {
     ok: true,
-    draw(mesh, cam, opts, matOf, bounds, overlay) {
+    draw(mesh, cam, opts, matOf, bounds, overlay, selected) {
       const w = canvas.width
       const h = canvas.height
       if (!w || !h || !mesh || !mesh.length) return
@@ -12283,74 +13526,33 @@ function createGLRenderer(canvas) {
         bounds.max[1] - bounds.min[1],
         bounds.max[2] - bounds.min[2],
       ) : size
-      // Frame the machine by its own bounds: a 1170mm gantry and a 90mm board
-      // must both fill the view, and nothing may be cropped off-screen. The
-      // wheel still works, because cam.dist scales the fitted distance.
-      const FOV = 0.60
-      const margin = 1.28
-      const fitH = (size * 0.5) / Math.tan(FOV / 2) * margin
+      // Solve the field-of-view constraints in camera coordinates. Fit the
+      // neutral pose once per view, then apply wheel/fly zoom independently.
+      const target = opts?.focus || [cx, cy, cz]
+      const { yaw, pitch } = cam
+      const back = [Math.cos(pitch) * Math.sin(yaw), Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch)]
+      const right = norm(cross([0, 0, 1], back))
+      const up = cross(back, right)
       const aspect = w / h
-      const fitW = fitH / Math.min(1, aspect)
-      const fit = Math.max(fitH, fitW)
-      // cam.dist is an absolute mm value that predates the GPU path; treat the
-      // first value seen as neutral and read later ones as a relative zoom, so
-      // the fitted framing is the default and the wheel still works.
-      if (!baseDist && cam.dist) baseDist = cam.dist
-      const zoom = (cam.dist && baseDist ? cam.dist / baseDist : 1)
-      let dist = fit * Math.max(0.5, Math.min(2.6, zoom))
-
-      // Bias the subject up and to the left so the title block in the bottom
-      // right never sits on top of the machine.
-      const target = (opts && opts.focus) || [cx, cy, cz + size * 0.02]
-      const yaw = cam.yaw
-      const pitch = cam.pitch
-      // Z-up, matching the studio's model space: height is z, so the orbit
-      // lifts along z and the floor is the XY plane
-      const eyeAt = (d) => [
-        target[0] + d * Math.cos(pitch) * Math.sin(yaw),
-        target[1] + d * Math.cos(pitch) * Math.cos(yaw),
-        target[2] + d * Math.sin(pitch),
-      ]
-      let eye = eyeAt(dist)
-      let proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-      let view = M4.lookAt(eye, target, [0, 0, 1])
-      let viewProj = M4.mul(proj, view)
-
-      // Fit by what actually projects on screen, not by a radius guess: project
-      // the eight bbox corners and pull the camera back until every one lands
-      // inside a safe rectangle that leaves room for the title block and the
-      // caption. Three passes is enough to converge, and it makes a 90mm board
-      // and a 2m gantry frame identically.
-      const SAFE_X = 0.74
-      const SAFE_TOP = 0.72
-      const SAFE_BOTTOM = 0.56
-      for (let pass = 0; pass < 4; pass += 1) {
-        let worst = 1
-        for (let corner = 0; corner < 8; corner += 1) {
-          const p = [
-            corner & 1 ? subj.max[0] : subj.min[0],
-            corner & 2 ? subj.max[1] : subj.min[1],
-            corner & 4 ? subj.max[2] : subj.min[2],
-          ]
-          const x = viewProj[0] * p[0] + viewProj[4] * p[1] + viewProj[8] * p[2] + viewProj[12]
-          const y = viewProj[1] * p[0] + viewProj[5] * p[1] + viewProj[9] * p[2] + viewProj[13]
-          const wv = viewProj[3] * p[0] + viewProj[7] * p[1] + viewProj[11] * p[2] + viewProj[15]
-          if (Math.abs(wv) < 1e-6) continue
-          const nx = x / wv
-          const ny = y / wv
-          worst = Math.max(
-            worst,
-            Math.abs(nx) / SAFE_X,
-            ny > 0 ? ny / SAFE_TOP : Math.abs(ny) / SAFE_BOTTOM,
-          )
-        }
-        if (worst <= 1.02) break
-        dist *= worst * 1.03
-        eye = eyeAt(dist)
-        proj = M4.persp(FOV, w / h, Math.max(1, dist * 0.02), dist * 8 + sceneSize * 6)
-        view = M4.lookAt(eye, target, [0, 0, 1])
-        viewProj = M4.mul(proj, view)
+      const fov = 0.60
+      const slope = Math.tan(fov / 2)
+      let fit = 1
+      for (let i = 0; i < 8; i++) {
+        const p = target.map((v, k) => (i & (1 << k) ? subj.max : subj.min)[k] - v)
+        const y = dot(p, up)
+        const halfHeight = Math.max(Math.abs(dot(p, right)) / (aspect * 0.84), Math.abs(y) / (y > 0 ? 0.68 : 0.60))
+        fit = Math.max(fit, halfHeight / slope + (cam.ortho ? 0 : dot(p, back)))
       }
+      const zoom = opts?.fitDist ? cam.dist / opts.fitDist : 1
+      const dist = cam.ortho ? size * 2 : fit * zoom
+      const eye = target.map((v, i) => v + dist * back[i])
+      const halfH = fit * slope * zoom
+      const halfW = halfH * aspect
+      const far = dist * 8 + sceneSize * 6
+      const proj = cam.ortho
+        ? M4.ortho(-halfW, halfW, -halfH, halfH, 0.1, far)
+        : M4.persp(fov, aspect, Math.max(0.1, dist * 0.005), far)
+      const viewProj = M4.mul(proj, M4.lookAt(eye, target, [0, 0, 1]))
 
       const keyDir = norm([0.42, 0.55, 0.72])
       const shadowExtent = size * 1.6
@@ -12361,7 +13563,16 @@ function createGLRenderer(canvas) {
       const lightProj = M4.ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 1, shadowExtent * 4)
       const lightViewProj = M4.mul(lightProj, lightView)
 
-      const count = uploadMesh(mesh, matOf, target)
+      // Orbit, zoom and overlay changes only need new uniforms.
+      const colour = opts?.colour !== false
+      if (aoMesh !== mesh) { aoMesh = null; aoData = null }
+      if (!uploaded || uploaded.mesh !== mesh || uploaded.colour !== colour ||
+          uploaded.selected !== selected || uploaded.ao !== aoData) {
+        const count = uploadMesh(mesh, matOf)
+        uploaded = { mesh, colour, selected, ao: aoData, count }
+        uploads++
+      }
+      const count = uploaded.count
 
       // 1) shadow pass
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo)
@@ -12391,7 +13602,7 @@ function createGLRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, shadowTex)
 
-      if (!floorReady) buildFloor(Math.max(sceneSize * 3, 600))
+      if (floorExtent !== Math.max(sceneSize * 3, 600)) buildFloor(Math.max(sceneSize * 3, 600))
       gl.useProgram(floorProg)
       gl.uniformMatrix4fv(uni(floorProg, 'uViewProj'), false, viewProj)
       gl.uniformMatrix4fv(uni(floorProg, 'uLightViewProj'), false, lightViewProj)
@@ -12455,21 +13666,11 @@ function createGLRenderer(canvas) {
         gl.depthMask(true)
         gl.bindVertexArray(null)
       }
-      // self-check: read back a horizontal strip so a silently blank frame is
-      // detectable from the outside
-      const probe = new Uint8Array(4 * 64 * 4)
-      gl.readPixels(0, Math.floor(h * 0.5), 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, probe)
-      let nz = 0
-      let maxv = 0
-      for (let i = 0; i < probe.length; i += 4) {
-        if (probe[i] + probe[i + 1] + probe[i + 2] > 0) nz += 1
-        maxv = Math.max(maxv, probe[i], probe[i + 1], probe[i + 2])
-      }
       lastFrame = { eye, viewProj, invViewProj: M4.inverse(viewProj), w, h, dist }
       globalThis.__rfGLStats = {
         draws: ((globalThis.__rfGLStats || {}).draws || 0) + 1,
-        tris: count / 3, eye, dist, size, stripNonZero: nz, stripMax: maxv,
-        albedos: uniqueAlbedos,
+        tris: count / 3, eye, dist, size, ortho: !!cam.ortho,
+        albedos: uniqueAlbedos, uploads,
         firstAlb: null,
       }
     },
@@ -12494,7 +13695,7 @@ function createGLRenderer(canvas) {
         ]
         return [v[0] / v[3], v[1] / v[3], v[2] / v[3]]
       }
-      const near = unproject(0)
+      const near = unproject(-1)
       const far = unproject(1)
       const dir = norm(sub(far, near))
 
@@ -12522,8 +13723,10 @@ function createGLRenderer(canvas) {
     },
     dispose() {
       try {
-        gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteTexture(shadowTex)
+        gl.deleteBuffer(vbo); gl.deleteBuffer(floorVbo); gl.deleteTexture(shadowTex)
         gl.deleteFramebuffer(shadowFbo); gl.deleteVertexArray(vao); gl.deleteVertexArray(floorVao)
+        if (envTex) gl.deleteTexture(envTex)
+        for (const prog of [meshProg, floorProg, depthProg, lineProg]) gl.deleteProgram(prog)
         gl.deleteBuffer(lineVbo); gl.deleteVertexArray(lineVao)
       } catch (e) { /* context already gone */ }
     },
@@ -12572,6 +13775,10 @@ const C = {
 const GLOBAL_CSS = `
 [data-rf="root"] * { box-sizing: border-box; }
 [data-rf="root"] button, [data-rf="root"] [role="button"] { font: inherit; }
+/* WCAG 2.2 target size (minimum) is 24x24. Inline styles set explicit heights on
+   the dense rows — a pose chip is 18px, a compass button 23px — and min-height
+   beats height, so one rule lifts every control without touching its look. */
+[data-rf="root"] button, [data-rf="root"] [role="button"] { min-height: 24px; }
 [data-rf="root"] button:focus-visible,
 [data-rf="root"] input:focus-visible,
 [data-rf="root"] textarea:focus-visible,
@@ -12878,12 +14085,32 @@ const S = {
     fontWeight: 600,
   },
   viewChip: {
-    padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'transparent',
+    // WCAG 2.2 target size is 24x24: these sat at 23px and are the most-used
+    // controls in the product (the overlay row).
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    minHeight: '24px', padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'transparent',
     color: C.faint, fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.06em', cursor: 'pointer',
   },
+  viewPlay: {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '24px',
+    padding: '4px 10px', borderRadius: '5px', border: `1px solid rgba(255,106,26,0.45)`,
+    background: 'rgba(255,106,26,0.10)', color: C.accent,
+    fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.08em', cursor: 'pointer',
+  },
   viewChipOn: {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '24px',
     padding: '4px 9px', borderRadius: '5px', border: 'none', background: 'rgba(255,106,26,0.16)',
     color: C.accent, fontSize: '10px', fontFamily: C.mono, letterSpacing: '0.06em', cursor: 'pointer',
+  },
+  moveChip: {
+    position: 'absolute', left: '12px', bottom: '96px', display: 'flex', alignItems: 'center',
+    gap: '8px', padding: '5px 8px 5px 10px', borderRadius: '6px',
+    border: `1px solid ${C.accentLine}`, background: 'rgba(255,106,26,0.10)',
+    fontFamily: C.mono, fontSize: '9.5px', color: C.accent, letterSpacing: '0.04em', zIndex: 6,
+  },
+  moveChipBtn: {
+    padding: '2px 6px', borderRadius: '4px', border: 'none', background: 'rgba(255,106,26,0.22)',
+    color: C.accent, fontFamily: C.mono, fontSize: '9px', letterSpacing: '0.08em', cursor: 'pointer',
   },
   viewHint: { fontFamily: C.mono, fontSize: '9.5px', color: C.faint, letterSpacing: '0.04em', whiteSpace: 'nowrap' },
 
@@ -12930,19 +14157,22 @@ const S = {
   jointTop: { display: 'flex', justifyContent: 'space-between', fontFamily: C.mono, fontSize: '9.5px', color: C.faint },
 
   // ── spec rail ───────────────────────────────────────────────────────────
+  // nine tabs must fit a 374px rail: wrap to a second row rather than
+  // hiding CODE and STEPS behind an invisible horizontal scroll
   tabs: {
-    display: 'flex', gap: '1px', padding: '0 4px', borderBottom: `1px solid ${C.line}`,
-    background: C.panel, overflowX: 'auto', scrollbarWidth: 'none',
+    display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1px 0', padding: '0 4px',
+    borderBottom: `1px solid ${C.line}`, background: C.panel,
   },
   tab: {
-    padding: '11px 9px 10px', fontFamily: C.sans, fontSize: '11px', fontWeight: 600,
-    letterSpacing: '0.05em', color: C.faint, cursor: 'pointer', borderBottom: '2px solid transparent',
-    background: 'transparent', border: 'none',
+    padding: '9px 2px 8px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 600,
+    letterSpacing: '0.03em', color: C.faint, cursor: 'pointer', borderBottom: '2px solid transparent',
+    background: 'transparent', border: 'none', textAlign: 'center', whiteSpace: 'nowrap',
   },
   tabOn: {
-    padding: '11px 9px 10px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 700,
-    letterSpacing: '0.06em', color: C.accent, cursor: 'pointer', borderBottom: `2px solid ${C.accent}`,
+    padding: '9px 2px 8px', fontFamily: C.sans, fontSize: '10.5px', fontWeight: 700,
+    letterSpacing: '0.03em', color: C.accent, cursor: 'pointer', borderBottom: `2px solid ${C.accent}`,
     background: 'transparent', borderTop: 'none', borderLeft: 'none', borderRight: 'none',
+    textAlign: 'center', whiteSpace: 'nowrap',
   },
   tabBody: { overflowY: 'auto', padding: '14px 16px 48px', flex: '1 1 auto', minHeight: 0 },
 
@@ -13128,10 +14358,6 @@ function relTime(ts) {
   const hrs = Math.round(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
   return `${Math.round(hrs / 24)}d ago`
-}
-
-function slug(text) {
-  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'build'
 }
 
 // ── the spec rail: seven tabs, each answering one build question ────────────
@@ -13812,13 +15038,31 @@ function pct(part, whole) {
 }
 
 /** Top contributors by line cost, biggest first. */
-function costContributors(design, limit = 5) {
+// money() deliberately drops cents above $100 so summary chips read "$234".
+// In a panel whose whole promise is "check the sum", that rounding invents 40
+// cents the rows cannot account for — so this dialog prints exact cents.
+const exactMoney = (n) => '$' + Number(n).toFixed(2)
+
+function costContributors(design) {
   return design.parts
     .map(({ key, qty }) => ({ key, qty, part: PARTS[key] }))
     .filter((r) => r.part)
     .map((r) => ({ name: r.part.name, qty: r.qty, line: r.part.price * r.qty, unit: r.part.price, shop: !!r.part.shop }))
     .sort((a, b) => b.line - a.line)
-    .slice(0, limit)
+}
+
+/**
+ * Show the top N, then account for everything else in one row. A panel whose
+ * promise is "you can check the sum" must not print five numbers that do not
+ * add up to the total — the first thing a reader does is add them.
+ */
+function withRemainder(rows, limit, whole, label, unitFmt) {
+  if (rows.length <= limit) return rows
+  const shown = rows.slice(0, limit)
+  const shownSum = shown.reduce((s, r) => s + r.line, 0)
+  const rest = whole - shownSum
+  const count = rows.length - limit
+  return [...shown, { name: `${count} more line item${count > 1 ? 's' : ''}`, line: rest, remainder: true, qty: rows.slice(limit).reduce((s, r) => s + (r.qty || 0), 0) }]
 }
 
 function massContributors(design, limit = 4) {
@@ -13878,22 +15122,22 @@ function AuditDialog({ open, onClose, design, analysis }) {
 
     section('COST', 'Σ (unit price × qty) + filament used',
       h('div', {},
-        contrib(costContributors(design), analysis.cost, (r) => money(r.line)),
+        contrib(withRemainder(costContributors(design), 5, analysis.cost - spoolCost, 'cost'), analysis.cost, (r) => exactMoney(r.line)),
         printGrams > 0.5
           ? h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '10px', padding: '3px 0' } },
             h('span', { style: { fontSize: '11px', color: C.dim } }, `filament used · ${Math.round(printGrams)} g of ${mat.name}`),
             h('span', { style: { fontFamily: C.mono, fontSize: '10px', color: C.faint } }, pct(spoolCost, analysis.cost)),
-            h('span', { style: { fontFamily: C.mono, fontSize: '11px', color: C.text, textAlign: 'right', minWidth: '58px' } }, money(spoolCost)))
+            h('span', { style: { fontFamily: C.mono, fontSize: '11px', color: C.text, textAlign: 'right', minWidth: '58px' } }, exactMoney(spoolCost)))
           : null,
         shopTotal > 0.5
           ? h('div', { style: { fontSize: '10.5px', color: C.faint, lineHeight: 1.5, marginTop: '6px' } },
-            `${money(shopTotal)} of this is shop stock — wire, screw kits, standoffs you buy once and reuse. It is counted here so the list is complete; it is not all burned by this build.`)
+            `${exactMoney(shopTotal)} of this is shop stock — wire, screw kits, standoffs you buy once and reuse. It is counted here so the list is complete; it is not all burned by this build.`)
           : null),
-      [`${design.parts.length} line items · ${units} units`, money(analysis.cost)]),
+      [`${design.parts.length} line items · ${units} units`, exactMoney(analysis.cost)]),
 
     section('MASS', 'Σ (part mass × qty) + printed volume × density',
       h('div', {},
-        contrib(massContributors(design), analysis.mass.totalG, (r) => `${Math.round(r.line)} g`),
+        contrib(withRemainder(massContributors(design), 4, analysis.mass.partsG ?? analysis.mass.totalG - printGrams, 'mass'), analysis.mass.totalG, (r) => `${Math.round(r.line)} g`),
         h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '10px', padding: '3px 0' } },
           h('span', { style: { fontSize: '11px', color: C.dim } }, `${printed.length} printed parts · ${fmt(volCm3, 0)} cm³ of ${mat.name}`),
           h('span', { style: { fontFamily: C.mono, fontSize: '10px', color: C.faint } }, pct(printGrams, analysis.mass.totalG)),
@@ -13962,6 +15206,42 @@ function summarise(design, analysis, brief) {
 const CAM_FOR = (dims) => {
   const diag = Math.hypot(dims[0], dims[1], dims[2]) || 300
   return { ...CAM0, dist: clamp(diag * 1.06, 300, 5200) }
+}
+
+// ── the fly-through ────────────────────────────────────────────────────────
+// The first thing you should be able to do with a design is *look at it like a
+// thing*, not like a drawing. Seven camera keys: close on a detail, pull out,
+// drop through the machine, rise, settle on the iso the app opens with. Distance
+// is a multiple of the fitted distance so it works at 90mm and at 3 metres.
+const FLY_KEYS = [
+  [0.00, { yaw: 1.62, pitch: 0.05, d: 0.26 }],
+  [0.16, { yaw: 1.15, pitch: 0.14, d: 0.58 }],
+  [0.32, { yaw: 0.62, pitch: 0.26, d: 0.92 }],
+  [0.46, { yaw: 0.18, pitch: 0.10, d: 0.14 }],
+  [0.58, { yaw: -0.34, pitch: 0.52, d: 0.72 }],
+  [0.78, { yaw: -0.86, pitch: 0.68, d: 1.22 }],
+  [1.00, { yaw: CAM0.yaw, pitch: CAM0.pitch, d: 1.00 }],
+]
+const FLY_MS = 11000
+const ease = (t) => t * t * (3 - 2 * t)
+
+function flyAt(t, base) {
+  const k = FLY_KEYS
+  let i = 0
+  while (i < k.length - 2 && t > k[i + 1][0]) i += 1
+  const [t0, a] = k[i]
+  const [t1, b] = k[i + 1]
+  const u = ease(Math.max(0, Math.min(1, (t - t0) / (t1 - t0 || 1))))
+  // shortest way round, so the orbit never whips backwards through a full turn
+  let dy = b.yaw - a.yaw
+  while (dy > Math.PI) dy -= Math.PI * 2
+  while (dy < -Math.PI) dy += Math.PI * 2
+  return {
+    yaw: a.yaw + dy * u,
+    pitch: a.pitch + (b.pitch - a.pitch) * u,
+    dist: base.dist * (a.d + (b.d - a.d) * u),
+    ortho: false,
+  }
 }
 
 function StatChip({ k, v, color, title }) {
@@ -14274,7 +15554,10 @@ function CommandPalette({ open, commands, onClose }) {
 }
 
 /** The plain-language panel: what it costs, what to buy, what to print. */
-function SimplePanel({ design, analysis, exports, onEngineer, onAudit, onCompare, onTest }) {
+function SimplePanel({ design, analysis, exports, onEngineer, onAudit, onCompare, onTest, onFix }) {
+  // plain words still owes the reader the whole order: six rows and a dead end
+  // was the only way to see the rest of the BOM without switching modes
+  const [showAllParts, setShowAllParts] = useState(false)
   // The primary CTA is picked by meaning: the export list keeps growing, and
   // selecting the "print pack" by index once shipped a whole-machine STL under a
   // button that promised a zip.
@@ -14336,9 +15619,14 @@ function SimplePanel({ design, analysis, exports, onEngineer, onAudit, onCompare
     },
       h('span', { style: { fontFamily: C.mono, fontSize: '9px', letterSpacing: '0.1em', paddingTop: '2px', color: levelColor(benchOk ? 'ok' : benchWorst.status === 'fail' ? 'fail' : 'warn') } },
         benchOk ? 'BENCH ✓' : 'BENCH !'),
-      h('span', {}, benchOk
-        ? `Would stand, climb a 15° ramp and hold — ${Math.round(bench.massG)}g, CoM ${Math.round(bench.flatMm)}mm inside its footprint.`
-        : `Heads up: ${benchWorst.label.toLowerCase()} — ${benchWorst.detail}`)),
+      h('span', {}, design.archetype === 'drone'
+        // a quad does not climb ramps: it either has thrust margin or it does not
+        ? (analysis.drone
+          ? `Hovers at ${Math.round(analysis.drone.hoverThrottle * 100)}% throttle with ${analysis.drone.twr.toFixed(1)}:1 lift-to-weight, ${analysis.drone.minutes.toFixed(1)} min of hover on the pack.`
+          : 'Flight report unavailable for this design.')
+        : benchOk
+          ? `Would stand, climb a 15° ramp and hold — ${Math.round(bench.massG)}g, CoM ${Math.round(bench.flatMm)}mm inside its footprint.`
+          : `Heads up: ${benchWorst.label.toLowerCase()} — ${benchWorst.detail}`)),
     h(LivePrices, { design }),
     (analysis.checks.filter((c) => c.level !== 'ok').length
       ? h('div', {},
@@ -14353,7 +15641,16 @@ function SimplePanel({ design, analysis, exports, onEngineer, onAudit, onCompare
             },
           },
             h('span', { style: { color: levelColor(c.level), flex: '0 0 auto', fontFamily: C.mono } }, c.level === 'fail' ? '✕' : '!'),
-            h('span', {}, c.msg)))))
+            h('span', { style: { flex: '1' } }, c.msg),
+            // a warning you cannot act on is a fact, not advice
+            c.fix
+              ? h('button', {
+                style: { ...S.btn, height: '24px', padding: '0 8px', fontSize: '10px', flex: '0 0 auto', whiteSpace: 'nowrap', borderColor: levelColor(c.level), color: levelColor(c.level) },
+                title: `apply this fix: ${c.fix.label}`,
+                'aria-label': `Apply fix: ${c.fix.label}`,
+                onClick: () => onFix(c.fix),
+              }, `↳ ${c.fix.label}`)
+              : null))))
       : null),
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '7px' } },
       h('div', { style: S.simpleLabel }, 'WHAT TO BUY'),
@@ -14362,11 +15659,20 @@ function SimplePanel({ design, analysis, exports, onEngineer, onAudit, onCompare
         title: 'read real unit prices from the LCSC parts index (asks Hermes to run the price tool)',
         onClick: () => askPrices(design),
       }, '⌁ LIVE PRICES')),
-    h('div', { style: { marginBottom: '14px' } }, rows.slice(0, 6).map((r) => h('div', { key: r.key, style: S.buyRow },
+    h('div', { style: { marginBottom: '14px' } }, (showAllParts ? rows : rows.slice(0, 6)).map((r) => h('div', { key: r.key, style: S.buyRow },
       h('span', { style: S.buyName }, r.part.name),
       h('span', { style: S.buyQty }, `×${r.qty}`),
       h('span', { style: S.buyPrice }, money(r.part.price * r.qty)))),
-      rows.length > 6 ? h('div', { style: S.buyMore }, `+ ${rows.length - 6} more line items`) : null),
+      rows.length > 6
+        // the count used to be a dead end: plain words showed six rows and the
+        // rest of the order was unreachable unless you switched to Engineer
+        ? h('button', {
+          style: { ...S.buyMore, background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0, font: 'inherit', color: C.accent },
+          'aria-expanded': showAllParts,
+          onClick: () => setShowAllParts((v) => !v),
+          title: showAllParts ? 'collapse the order' : 'show every part in the order',
+        }, showAllParts ? '− show fewer' : `+ ${rows.length - 6} more line items`)
+        : null),
     // A board is not printed, so this block says what actually happens to it:
     // the fab makes the PCB, you place the parts, or an assembly house does.
     design.pcb
@@ -14435,7 +15741,7 @@ function plainVerdict(checks, brief) {
   if (brief && brief.archetypeMatched === false) {
     return {
       icon: '!', color: C.amber,
-      text: 'Those words did not name a machine — this is the closest one I build. Name the kind (rover, arm, quadruped, gripper, board, gantry) and the numbers will mean something.',
+      text: 'Those words did not name a machine — this is the closest one I build. Name the kind — rover, arm, quadruped, humanoid, gripper, drone, board, gantry, a whole lineup — and the numbers will mean something.',
     }
   }
   const fails = checks.filter((c) => c.level === 'fail').length
@@ -14459,6 +15765,24 @@ function Studio() {
   const [advanced, setAdvanced] = useState(false)
   const [allMachines, setAllMachines] = useState(false)
   const [menu, setMenu] = useState(false)
+  const menuRef = useRef(null)
+  // An Export menu that survives a click on the viewport is a menu the user has
+  // to dismiss by clicking Export again. Outside click and Escape both close it.
+  useEffect(() => {
+    if (!menu) return undefined
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false)
+    }
+    const onKey = (e) => { if (e.key === 'Escape') setMenu(false) }
+    // capture phase: the viewport's own pointer handlers stop propagation, so a
+    // bubble-phase listener never hears the click that should dismiss the menu
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
   const [shelf, setShelf] = useState(() => (CTX && CTX.storage.get('shelf', [])) || [])
   const [certHistory, setCertHistory] = useState(() => (CTX && CTX.storage.get('certHistory', [])) || [])
   const [link, setLink] = useState('idle') // 'live' | 'offline' | 'idle'
@@ -14484,8 +15808,44 @@ function Studio() {
   const [history, setHistory] = useState([])
 
   const spec = useMemo(() => composeDesign(brief), [brief])
-  const { design, analysis } = spec
+  // ── hands ─────────────────────────────────────────────────────────────────
+  // A part can be picked up and put down somewhere else. Geometry moves every
+  // frame (30ms mesh rebuild); the analysis is recomputed ONCE on release,
+  // because analyze() costs 190-245ms and a number that lags the part is a
+  // number that lies about it.
+  const [moves, setMoves] = useState({})
+  const [reAnalysis, setReAnalysis] = useState(null)
+  const design = useMemo(() => {
+    const ids = Object.keys(moves)
+    if (!ids.length) return spec.design
+    return {
+      ...spec.design,
+      nodes: spec.design.nodes.map((n) => {
+        const m = moves[n.id]
+        return m ? { ...n, pos: [n.pos[0] + m[0], n.pos[1] + m[1], n.pos[2]] } : n
+      }),
+    }
+  }, [spec, moves])
+  const movesKey = useMemo(() => JSON.stringify(moves), [moves])
+  const analysis = reAnalysis && reAnalysis.key === movesKey ? reAnalysis.value : spec.analysis
+  const dropNode = useCallback((id, dx, dy) => {
+    const next = { ...moves, [id]: [dx, dy] }
+    setMoves(next)
+    const nodes = spec.design.nodes.map((n) => {
+      const m = next[n.id]
+      return m ? { ...n, pos: [n.pos[0] + m[0], n.pos[1] + m[1], n.pos[2]] } : n
+    })
+    setReAnalysis({ key: JSON.stringify(next), value: analyze({ ...spec.design, nodes }) })
+    // instrumentation for the interaction harness: a drop must recompute, and a
+    // test that cannot see the recompute cannot tell a tool from a screenshot
+    globalThis.__rfStats = { ...(globalThis.__rfStats || {}), drops: ((globalThis.__rfStats || {}).drops || 0) + 1 }
+  }, [moves, spec])
+  useEffect(() => { setMoves({}); setReAnalysis(null) }, [spec])
 
+  // Rotor phase for flying machines. A quad's props spin continuously; there is
+  // no commanded angle to slew to, so the phase is driven by the clock and the
+  // mesh rotates the rotor nodes by it (see buildMesh).
+  const [spinPhase, setSpinPhase] = useState(0)
   const [pose, setPose] = useState(() => design.joints.map(() => 0))
   // `pose` is the COMMAND (what the sliders ask for); `dispPose` is the STATE
   // (where the joints physically are). The sim slews one toward the other at
@@ -14494,7 +15854,52 @@ function Studio() {
   const [dispPose, setDispPose] = useState(() => design.joints.map(() => 0))
   const simRef = useRef(null)
   const [cam, setCam] = useState(() => CAM_FOR(analysis.dims))
-  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false })
+  const [flyOn, setFlyOn] = useState(false)
+  const flyRaf = useRef(0)
+  const camRef = useRef(null)
+  useEffect(() => { camRef.current = cam }, [cam])
+  const stopFly = useCallback(() => {
+    cancelAnimationFrame(flyRaf.current)
+    flyRaf.current = 0
+    setFlyOn(false)
+  }, [])
+  const startFly = useCallback(() => {
+    cancelAnimationFrame(flyRaf.current)
+    const base = CAM_FOR(analysis.dims)
+    const t0 = performance.now()
+    setFlyOn(true)
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / FLY_MS)
+      const f = flyAt(t, base)
+      const live = camRef.current
+      if (live) {
+        live.yaw = f.yaw
+        live.pitch = f.pitch
+        live.dist = f.dist
+        live.ortho = false
+        if (globalThis.__rfPaint) globalThis.__rfPaint()
+      }
+      if (t < 1) flyRaf.current = requestAnimationFrame(step)
+      else { flyRaf.current = 0; setCam({ ...f }); setFlyOn(false) }
+    }
+    flyRaf.current = requestAnimationFrame(step)
+  }, [analysis.dims])
+  // any deliberate camera move cancels the flight: the flight is a suggestion
+  useEffect(() => () => cancelAnimationFrame(flyRaf.current), [])
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'f' && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+        e.preventDefault()
+        flyOn ? stopFly() : startFly()
+      }
+      if (e.key === 'Escape' && flyOn) stopFly()
+    }
+    window.addEventListener('keydown', onKey)
+    globalThis.__rfFly = () => startFly()
+    return () => window.removeEventListener('keydown', onKey)
+  }, [flyOn, startFly, stopFly])
+  const [opts, setOpts] = useState({ grid: true, dims: false, wire: false, cables: false, explode: false, heat: false, scale: false })
+  const frameDims = analysis.dims
   const [explodeF, setExplodeF] = useState(0.7) // assembly-view spread, 0..1.2
 
   // A joint set can change with the brief (3-DoF → 6-DoF): keep the pose array
@@ -14548,8 +15953,8 @@ function Studio() {
   }, [pose])
 
   useEffect(() => {
-    setCam((c) => ({ ...c, dist: CAM_FOR(analysis.dims).dist }))
-  }, [analysis.dims[0], analysis.dims[1], analysis.dims[2]])
+    setCam((c) => ({ ...c, dist: CAM_FOR(frameDims).dist }))
+  }, [frameDims[0], frameDims[1], frameDims[2]])
 
   useEffect(() => {
     if (CTX) CTX.storage.set('lastBrief', brief)
@@ -14627,7 +16032,25 @@ function Studio() {
     joints: design.joints.map((j, i) => ({ ...j, angle: dispPose[i] || 0 })),
   }), [design, dispPose])
 
-  const mesh = useMemo(() => buildMesh(posedDesign, opts.explode ? explodeF : 0), [posedDesign, opts.explode, explodeF])
+  const motorsOn = design.archetype === 'drone' && opts.motors !== false
+  useEffect(() => {
+    if (!motorsOn) return undefined
+    let raf = 0
+    let last = 0
+    const rpm = (analysis.drone && analysis.drone.rpm) || 9000
+    const radPerSec = (rpm / 60) * Math.PI * 2
+    const step = (now) => {
+      // 30 Hz is enough for a 3-blade prop to read as motion, and keeps the
+      // whole page from re-rendering 60 times a second for a visual effect
+      if (now - last > 33) { setSpinPhase(((now - t0) / 1000) * radPerSec); last = now }
+      raf = requestAnimationFrame(step)
+    }
+    const t0 = performance.now()
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [motorsOn, analysis])
+  const mesh = useMemo(() => buildMesh(posedDesign, opts.explode ? explodeF : 0, motorsOn ? spinPhase : 0),
+    [posedDesign, opts.explode, explodeF, motorsOn, spinPhase])
 
   // teleop handles + kind live above the overlay memos: REACH reads them.
   const ikRef = useRef(null)
@@ -15093,7 +16516,8 @@ function Studio() {
       for (let i = 0; i < mach.length; i++) xf.combined[i] = mach[i]
       if (xf.rt) for (let i = 0; i < xf.rt.length; i++) xf.combined[mach.length + i] = xf.rt[i]
     }
-    return xf.combined
+    // applyChassis mutates the pooled vertices. Give each pose a new cache key.
+    return chassis ? xf.combined.slice() : xf.combined
   }, [mesh, chassis, rtTris, teleopKind, benchEnv])
 
   // The overlay rides the machine in plan, but its points live ON the terrain:
@@ -15112,16 +16536,27 @@ function Studio() {
       cx * sn + cy * c + chassis.y * 1000,
       terrainHeight(chassis.x, benchEnv.slopeDeg, benchEnv.course) * 1000 + cz,
     ]
-  }, [chassis, machBounds, benchEnv])
+  }, [chassis, machBounds, benchEnv, opts.scale])
   // floor contact-shadow radius tracks the machine, not the (possibly huge) course
   const subjectR = useMemo(() => {
     const d = [0, 1, 2].map((i) => machBounds.max[i] - machBounds.min[i])
     return Math.min(1600, Math.max(160, Math.max(...d) * 0.8))
   }, [machBounds])
-  const viewOpts = useMemo(
-    () => ({ ...opts, subjectR, subjectBounds: machBounds, focus: camFocus }),
-    [opts, subjectR, machBounds, camFocus],
-  )
+  const figure = useMemo(() => opts.scale ? scaleFigureOverlay(design.nodes) : null, [opts.scale, design.nodes])
+  const viewOpts = useMemo(() => {
+    let subjectBounds = machBounds
+    if (figure && !camFocus) {
+      const min = machBounds.min.slice(), max = machBounds.max.slice()
+      for (let i = 0; i < figure.data.length; i += 6) {
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], figure.data[i + k])
+          max[k] = Math.max(max[k], figure.data[i + k])
+        }
+      }
+      subjectBounds = { min, max }
+    }
+    return { ...opts, subjectR, subjectBounds, focus: camFocus, fitDist: CAM_FOR(frameDims).dist }
+  }, [opts, subjectR, machBounds, camFocus, figure, frameDims])
   const benchOvWorld = useMemo(() => {
     if (!rawOv || !chassis) return rawOv
     const c = Math.cos(chassis.yaw), sn = Math.sin(chassis.yaw)
@@ -15139,6 +16574,20 @@ function Studio() {
     }
     return { data: out, verts: rawOv.verts }
   }, [rawOv, chassis, benchEnv])
+  // One line buffer for everything drawn in world space: the bench overlay and
+  // the 1.75m scale figure. Two buffers would mean two draw calls and a second
+  // place for the geometry to lie about itself.
+  const ovAll = useMemo(() => {
+    const fig = figure
+    const bench = benchOvWorld
+    if (!fig && !bench) return null
+    if (!fig) return bench
+    if (!bench) return fig
+    const data = new Float32Array(bench.data.length + fig.data.length)
+    data.set(bench.data, 0)
+    data.set(fig.data, bench.data.length)
+    return { data, verts: bench.verts + fig.verts }
+  }, [benchOvWorld, figure])
 
   const armHudIk = armMode === 2 ? (ikLRef.current || ikRef.current) : ikRef.current
   const armHud = armMode && armHudIk && !(autotestRef.current && autotestRef.current.running)
@@ -15493,17 +16942,17 @@ function Studio() {
       // the numbers belong to the build, so they read as one object, not six chips
       h('div', { style: S.projectStrip, 'data-rf': 'strip' },
         strip('COST', money(analysis.cost), C.text, true),
-        strip('MASS', `${Math.round(analysis.mass.totalG)}g`),
-        strip('PEAK', `${fmt(analysis.power.peak, 1)}A`, analysis.power.peak > (analysis.power.bat?.maxA || 99) ? C.amber : C.text),
-        strip('PRINT', `${fmt(analysis.print.hours, 0)}h`),
+        strip('MASS', `${Math.round(analysis.mass.totalG)} g`),
+        strip('PEAK', `${fmt(analysis.power.peak, 1)} A`, analysis.power.peak > (analysis.power.bat?.maxA || 99) ? C.amber : C.text),
+        strip('PRINT', `${fmt(analysis.print.hours, 0)} h`),
         h('button', {
           style: {
             ...S.stripItem, borderLeft: `1px solid ${C.lineSoft}`, background: 'transparent',
             cursor: 'pointer', textAlign: 'left', border: 'none', borderLeftWidth: '1px',
             borderLeftStyle: 'solid', borderLeftColor: C.lineSoft,
           },
-          title: 'jump to the engineering self-checks for this design',
-          onClick: () => { setSimple(false); if (CTX) CTX.storage.set('simple', false); setTab('spec') },
+          title: 'open every self-check behind this design, with the fix for each one',
+          onClick: () => setAuditOpen(true),
         },
           h('span', { style: S.stripKey }, 'CHECKS'),
           h('span', { style: { ...S.stripVal, color: fails ? C.red : warns ? C.amber : C.green } },
@@ -15525,14 +16974,14 @@ function Studio() {
           }, 'Engineer')),
 
         h('button', {
-          style: { ...S.btn, borderColor: 'rgba(255,106,26,0.5)', color: C.accent, gap: '7px' },
+          style: { ...S.btn, gap: '7px' },
           onClick: askHermes,
           title: link === 'live' ? 'Hermes is connected — hand it this build' : 'hand this build to Hermes',
         },
           h('span', { style: { ...S.dot, background: link === 'live' ? C.green : link === 'offline' ? C.red : C.faint } }),
           'Ask Hermes'),
 
-        h('div', { style: { position: 'relative' } },
+        h('div', { style: { position: 'relative' }, ref: menuRef },
           h('button', { style: S.btn, onClick: () => setMenu((m) => !m), 'aria-expanded': !!menu }, 'Export ▾'),
           menu
             ? h('div', { style: S.menu },
@@ -15834,14 +17283,33 @@ function Studio() {
               }, '×'))
           })
           : h('div', { style: { fontSize: '10.5px', color: C.faint, lineHeight: 1.5, padding: '2px 0 4px' } },
-            'Nothing saved yet. Press SAVE and the build lands here with its own build code.'),
+            h('div', { style: { marginBottom: '6px' } }, 'Nothing saved yet. Press SAVE and the build lands here with its own build code.'),
+            // An empty shelf is where a first-time user stops. Give them something
+            // to open with one click instead of a sentence about saving.
+            h('button', {
+              style: { ...S.btn, height: '26px', padding: '0 9px', fontSize: '10.5px' },
+              title: 'open a worked example so the shelf is not empty',
+              'aria-label': 'Load a sample build into the shelf',
+              onClick: () => {
+                const sample = PRESETS.find((p) => p.id === 'robot') || PRESETS[0]
+                setBrief({ ...DEFAULT_BRIEF, ...sample.brief })
+                setMission(sample.brief.mission || sample.label)
+              },
+            }, '↳ load a sample build')),
 
         h('div', { style: { marginTop: '14px', paddingTop: '10px', borderTop: `1px solid ${C.line}`, fontSize: '10px', color: C.faint, lineHeight: 1.5 } },
           'Deterministic engine: torque, current, mass and print time are computed, not narrated. The agent redesigns; the maths here is yours.')),
 
       // centre: viewport
       h('div', { style: { ...S.col, minWidth: 0, position: 'relative' }, 'data-rf': 'view' },
-        h(Viewport, { mesh: viewMesh, cam, setCam, opts: viewOpts, design, analysis, overlay: benchOvWorld, focus: camFocus }),
+        h(Viewport, {
+          mesh: viewMesh, cam, setCam, opts: viewOpts, design, analysis,
+          overlay: ovAll, focus: camFocus,
+          onMoveNode: (id, dx, dy) => setMoves((m) => ({ ...m, [id]: [dx, dy] })),
+          onDropNode: dropNode,
+          movedCount: Object.keys(moves).length,
+          onResetMoves: () => { setMoves({}); setReAnalysis(null) },
+        }),
         driveHud ? h('div', {
           style: {
             position: 'absolute', left: '14px', bottom: '14px', zIndex: 5,
@@ -15860,11 +17328,19 @@ function Studio() {
                   style: { color: propHud.over ? C.red : C.green },
                   title: propHud.over ? 'heavier than the arm payload rating — expect sag/stall' : 'within payload rating',
                 }, `⛏ ${propHud.name} ${propHud.massG}g${propHud.over ? ' ⚠OVER' : ''}`) : null,
-                wsMap && wsMap.stats.reach ? h('span', {
-                  key: 'ws',
-                  style: { color: C.cyan },
-                  title: `sampled workspace: ${wsMap.stats.reach}/${wsMap.stats.total} targets reachable · ${wsMap.stats.lift} also lift ${wsMap.stats.payloadG}g`,
-                }, `◌ ${Math.round((wsMap.stats.lift / wsMap.stats.total) * 100)}% lift@${wsMap.stats.payloadG}g`) : null,
+                wsMap && wsMap.stats.reach ? (() => {
+                  // A percentage on its own reads as "the arm is broken". Split it:
+                  // targets the solver never reached are a reach problem, targets it
+                  // reached but could not lift are a torque problem — and those have
+                  // different fixes.
+                  const torqueLimited = Math.max(0, wsMap.stats.reach - wsMap.stats.lift)
+                  const outOfReach = Math.max(0, wsMap.stats.total - wsMap.stats.reach)
+                  return h('span', {
+                    key: 'ws',
+                    style: { color: C.cyan },
+                    title: `sampled workspace: ${wsMap.stats.reach}/${wsMap.stats.total} reachable · ${wsMap.stats.lift} lift ${wsMap.stats.payloadG}g · ${torqueLimited} reachable but over torque at this payload · ${outOfReach} beyond reach`,
+                  }, `◌ ${Math.round((wsMap.stats.lift / wsMap.stats.total) * 100)}% lift@${wsMap.stats.payloadG}g · ${torqueLimited} torque-limited`)
+                })() : null,
                 h('span', { key: 'c', style: { color: C.faint } }, 'WASD+RF reach · 0 reset'),
               ]
             : driveHud.kind === 'gait'
@@ -16107,6 +17583,13 @@ function Studio() {
         ) : null,
         // one instrument: camera presets as a radio group, display as toggles
         h('div', { style: S.viewBar, role: 'toolbar', 'aria-label': 'view options' },
+          h('button', {
+            style: flyOn ? S.viewChipOn : S.viewPlay,
+            'aria-pressed': flyOn,
+            title: 'fly-through — close on a detail, through the machine, out to iso (F)',
+            onClick: () => (flyOn ? stopFly() : startFly()),
+          }, flyOn ? 'MOVE' : 'FLY'),
+          h('div', { style: S.viewSep }),
           h('div', { style: S.viewGroup, role: 'group', 'aria-label': 'camera preset' },
             VIEWS.map(([label, yaw, pitch]) => {
               const on = Math.abs(cam.yaw - yaw) < 0.02 && Math.abs(cam.pitch - pitch) < 0.02
@@ -16120,7 +17603,7 @@ function Studio() {
             })),
           h('div', { style: S.viewSep }),
           h('div', { style: S.viewGroup, role: 'group', 'aria-label': 'overlays' },
-            [['GRID', 'grid'], ['DIMS', 'dims'], ['WIRE', 'wire'], ['CABLES', 'cables'], ['REACH', 'reach'], ['LOAD', 'heat'], ['EXPLODE', 'explode']].map(([label, key]) => h('button', {
+            [['GRID', 'grid'], ['SCALE', 'scale'], ['MOTORS', 'motors'], ['DIMS', 'dims'], ['WIRE', 'wire'], ['CABLES', 'cables'], ['REACH', 'reach'], ['LOAD', 'heat'], ['EXPLODE', 'explode']].map(([label, key]) => h('button', {
               key,
               style: opts[key] ? S.viewChipOn : S.viewChip,
               'aria-pressed': !!opts[key],
@@ -16363,6 +17846,10 @@ function Studio() {
             onCompare: () => setCompareOpen(true),
             onTest: () => { setSimple(false); if (CTX) CTX.storage.set('simple', false); setTab('test') },
             onEngineer: () => { setSimple(false); if (CTX) CTX.storage.set('simple', false); setTab('spec') },
+            // Applying a fix edits the BRIEF, not the rendered design: the build is
+            // pure, so the recompute is the same one every other control goes
+            // through and cannot drift from it.
+            onFix: (fix) => { if (fix && fix.patch) setBrief((cur) => ({ ...cur, ...fix.patch })) },
           }))
           : h('div', {
             style: S.tabs, role: 'tablist',
@@ -16383,22 +17870,20 @@ function Studio() {
             },
           },
           TABS.map(([id, label]) => {
-            // a badge is information scent: how much sits behind the tab
-            // badges only where the count changes a decision: how much to buy,
-            // how much to print. A number on every tab is noise.
-            const badge = id === 'parts' ? design.parts.length
-              : id === 'print' ? design.nodes.filter((n) => n.print).length
-                : null
+            // no numeric badges: those counts already sit inside the panel and
+            // in the rail footer, and a number here breaks the grid's rhythm
             return h('button', {
               key: id,
-              style: tab === id ? S.tabOn : S.tab,
+              style: id === 'steps'
+                // the ninth tab spans the free cells so the second row is flush
+                ? { ...(tab === id ? S.tabOn : S.tab), gridColumn: 'span 2' }
+                : (tab === id ? S.tabOn : S.tab),
               role: 'tab',
               'data-tab': id,
               'aria-selected': tab === id,
               tabIndex: tab === id ? 0 : -1,
               onClick: () => setTab(id),
-            }, label,
-            badge ? h('span', { style: { ...S.tabBadge, color: tab === id ? C.accent : C.faint } }, badge) : null)
+            }, label)
           })),
         simple ? null : h('div', { style: S.tabBody }, panel),
         simple ? null : h('div', { style: S.footer },
@@ -16688,6 +18173,23 @@ const plugin = {
 
   register(ctx) {
     CTX = ctx
+    // Two host generations exist in the wild: newer builds expose
+    // register({id, area, …}), older ones contribution(area, payload). Calling
+    // the wrong one throws inside register(), the loader drops the plugin, and
+    // the user gets nothing at all — so ask the host which it has instead of
+    // assuming, and never let one failing area take the other three down.
+    const contribute = (area, payload) => {
+      try {
+        if (typeof ctx.register === 'function') return ctx.register({ ...payload, area })
+        if (typeof ctx.contribution === 'function') return ctx.contribution(area, payload)
+        if (typeof console !== 'undefined') console.warn('[rigforge] host exposes no register() — cannot add', area)
+        return undefined
+      } catch (e) {
+        if (typeof console !== 'undefined') console.error('[rigforge] area', area, 'failed:', e && e.message)
+        return undefined
+      }
+    }
+
     // One line in the renderer console: proof of life when a plugin "isn't there".
     try {
       console.log('[rigforge] registered — page /rigforge, 2 tools, directive ::rigforge')
@@ -16695,19 +18197,22 @@ const plugin = {
       // console unavailable (SSR/test harness) — never fatal
     }
 
-    ctx.contribution(ROUTES_AREA, {
+    // The host's surface is ctx.register({ id, area, … }) — one call per area.
+    // ctx.contribution() was an older shape that no longer exists: calling it
+    // throws, the loader drops the whole plugin, and the user sees "rigforge
+    // failed to register" with no page at all.
+    contribute(ROUTES_AREA, {
       id: 'rigforge.page',
-      data: { path: ROUTE },
-      title: 'Rigforge',
+      data: { path: ROUTE, title: 'Rigforge' },
       render: () => h(Studio),
     })
 
-    ctx.contribution(SIDEBAR_NAV_AREA, {
+    contribute(SIDEBAR_NAV_AREA, {
       id: 'rigforge.nav',
       data: { path: ROUTE, label: 'Rigforge', codicon: 'circuit-board' },
     })
 
-    const quick = (id, label, keywords, brief, detail) => ctx.contribution(PALETTE_AREA, {
+    const quick = (id, label, keywords, brief, detail) => contribute(PALETTE_AREA, {
       id,
       data: {
         label,
@@ -16733,7 +18238,7 @@ const plugin = {
     quick('rigforge.quad', 'Rigforge: new quadruped', ['quadruped', 'walking', 'servos'], PRESETS[2].brief, '12-servo gait machine')
     quick('rigforge.gadget', 'Rigforge: new ESP32 device', ['esp32', 'sensor', 'enclosure'], PRESETS[4].brief, 'Desk device with a printed case')
 
-    ctx.contribution(TRANSCRIPT_DIRECTIVE_AREA, {
+    contribute(TRANSCRIPT_DIRECTIVE_AREA, {
       id: 'rigforge.directive',
       data: {
         name: 'rigforge',

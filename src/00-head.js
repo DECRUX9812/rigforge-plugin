@@ -30,4 +30,3 @@ import { jsx } from 'react/jsx-runtime'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const ROUTE = '/rigforge'
-const G = 9.80665

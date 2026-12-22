@@ -1,0 +1,557 @@
+{
+  "https://www.traceparts.com/en": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.49
+  },
+  "https://www.3dfindit.com/en/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.41
+  },
+  "https://www.3dcontentcentral.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.3
+  },
+  "https://grabcad.com/library": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.99
+  },
+  "https://www.partsolutions.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.35
+  },
+  "https://b2b.partcommunity.com/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.45
+  },
+  "https://www.mcmaster.com/cad": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.99
+  },
+  "https://www.misumi.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.65
+  },
+  "https://www.igus.com/cad": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.41
+  },
+  "https://www.item24.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.92
+  },
+  "https://www.boschrexroth.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.99
+  },
+  "https://8020.net/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.95
+  },
+  "https://www.bossard.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.wuerth-industrie.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.98
+  },
+  "https://www.accu.co.uk/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.fastenal.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.99
+  },
+  "https://www.skf.com/group/products": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.nsk.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.95
+  },
+  "https://www.schaeffler.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.ntn.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.timken.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.jtekt.co.jp/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 1.0
+  },
+  "https://www.hiwin.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.82
+  },
+  "https://www.thk.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.65
+  },
+  "https://www.gates.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.82
+  },
+  "https://www.maxonmotor.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.faulhaber.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.99
+  },
+  "https://www.portescap.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.99
+  },
+  "https://www.orientalmotor.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.thorlabs.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.73
+  },
+  "https://www.edmundoptics.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.57
+  },
+  "https://www.newport.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.7
+  },
+  "https://www.smcworld.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.festo.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.parker.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.99
+  },
+  "https://www.norgren.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.camozzi.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.ckd.co.jp/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.99
+  },
+  "https://www.emerson.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.rittal.com/com-en/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.45
+  },
+  "https://www.nvent.com/en-us": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.47
+  },
+  "https://www.fibox.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.84
+  },
+  "https://www.spelsberg.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.52
+  },
+  "https://www.panduit.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.96
+  },
+  "https://www.hellermanntyton.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.85
+  },
+  "https://www.lapp.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.helukabel.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.belden.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.98
+  },
+  "https://www.mennekes.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.99
+  },
+  "https://www.socomec.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.se.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.99
+  },
+  "https://mall.industry.siemens.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.73
+  },
+  "https://www.abb.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.85
+  },
+  "https://www.eaton.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.legrand.com/en/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.hager.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.ls-electric.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.99
+  },
+  "https://www.chintglobal.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://www.rockwellautomation.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.mitsubishielectric.com/fa/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.omron.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.phoenixcontact.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.8
+  },
+  "https://www.wago.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.44
+  },
+  "https://www.weidmueller.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.85
+  },
+  "https://www.te.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.44
+  },
+  "https://www.amphenol.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.85
+  },
+  "https://www.samtec.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.jst.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.98
+  },
+  "https://www.hirose.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.99
+  },
+  "https://www.we-online.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://dataportal.eplan.com/en/": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.45
+  },
+  "https://www.automationdirect.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.beckhoff.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.turck.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.98
+  },
+  "https://www.balluff.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.95
+  },
+  "https://www.ifm.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.95
+  },
+  "https://www.sick.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.96
+  },
+  "https://www.bannerengineering.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.95
+  },
+  "https://www.keyence.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.96
+  },
+  "https://www.cognex.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.96
+  },
+  "https://schunk.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.98
+  },
+  "https://www.zimmer-group.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 0.96
+  },
+  "https://www.yaskawa.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.kuka.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.fanuc.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.universal-robots.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://robotiq.com/": {
+    "model": "jev-1.14.0",
+    "label": "Automation",
+    "confidence": 1.0
+  },
+  "https://www.3ds.com/3dexperience": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.98
+  },
+  "https://marketplace.3ds.com/": {
+    "model": "jev-1.14.0",
+    "label": "Mechanical",
+    "confidence": 0.98
+  },
+  "https://www.bimobject.com/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.95
+  },
+  "https://www.caddetails.com/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.91
+  },
+  "https://www.polantis.com/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.95
+  },
+  "https://nasa3d.arc.nasa.gov/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.81
+  },
+  "https://3d.nih.gov/": {
+    "model": "jev-1.14.0",
+    "label": "General",
+    "confidence": 0.98
+  },
+  "https://gitlab.com/kicad/libraries/kicad-symbols": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://gitlab.com/kicad/libraries/kicad-footprints": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://gitlab.com/kicad/libraries/kicad-packages3D": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://github.com/adafruit/Adafruit_CAD_Parts": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.94
+  },
+  "https://github.com/sparkfun/3D_Models": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.95
+  },
+  "https://www.snapeda.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.ultralibrarian.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://componentsearchengine.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.pcblibraries.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.octopart.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.mouser.com/cad/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.digikey.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.newark.com/": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://www.lcsc.com/cad": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 1.0
+  },
+  "https://jlcpcb.com/parts": {
+    "model": "jev-1.14.0",
+    "label": "Electronics",
+    "confidence": 0.99
+  },
+  "https://eshop.se.com/sg/ic60n-miniature-circuit-breaker-1p-16a-c-curve-a9f74116.html": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 1.0
+  },
+  "https://download.se.com/files?p_Doc_Ref=Acti-9-Catalogue-EN&p_File_Name=Acti-9-Miniature-Circuit-Breaker-Catalogue.pdf&p_enDocType=Catalog#page=39": {
+    "model": "jev-1.14.0",
+    "label": "Electrical",
+    "confidence": 0.99
+  }
+}
