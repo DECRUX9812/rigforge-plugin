@@ -48,6 +48,7 @@ const mod = await import(pathToFileURL(bundlePath).href + `?t=${Date.now()}`)
 // First run defaults to plain-words mode; the tab strip only exists in
 // engineer mode, so register once with storage that says the user opted in.
 mod.default.register({
+  register: () => {},
   contribution: () => {},
   registerSettingsPage: () => {},
   storage: { get: (k, d) => (k === 'simple' ? false : d), set: () => {}, remove: () => {} },
@@ -168,6 +169,7 @@ console.log('\nregister')
 const registered = []
 const ctx = {
   source: 'plugin:rigforge',
+  register: (c) => { registered.push({ area: c.area, c }); return () => {} },
   contribution: (area, c) => { registered.push({ area, c }); return () => {} },
   registerMany: () => () => {},
   registerSettingsPage: () => () => {},
