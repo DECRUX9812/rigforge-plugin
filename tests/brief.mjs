@@ -49,6 +49,14 @@ const TABLE = [
   ['a sensor node in a box', 'iot'],
   ['a production line of three machines', 'scene'],
   ['an assembly line with a rover and an arm', 'scene'],
+  // adversarial: several nouns at once. First-rule-wins got some of these wrong
+  // because list order, not evidence, decided the answer.
+  ['a robot arm on a rover that drives around the yard', 'robot'],
+  ['a quadruped with a gripper that opens doors', 'quadruped'],
+  ['a drone with four propellers and a camera', 'drone'],
+  ['a weather station with a small solar panel', 'iot'],
+  ['a 5 dof arm with a gripper for sorting bolts', 'arm'],
+  ['a track driven rover with a camera mast', 'rover'],
   ['a quad pod robot', 'quadruped'],
   ['a quad-legged robot dog', 'quadruped'],
   ['a rover with two arms', 'rover'],
@@ -56,6 +64,12 @@ const TABLE = [
   ['a four-wheel rover', 'rover'],
   ['two drones that follow me', 'drone'],
   ['a fleet of drones', 'drone'],
+  ['mobile manipulator: 4WD base, 5-DoF arm, camera head, 1kg payload', 'robot'],
+  ['a full robot with a 6 dof arm', 'robot'],
+  ['a mobile manipulator with an arm', 'robot'],
+  ['a robot that drives around the yard', 'rover'],
+  ['a robot driving across the floor', 'rover'],
+  ['a robot that grabs cups', 'gripper'],
 ]
 
 // The parser is allowed to emit these; every one of them must have a builder,
