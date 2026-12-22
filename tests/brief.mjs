@@ -49,6 +49,13 @@ const TABLE = [
   ['a sensor node in a box', 'iot'],
   ['a production line of three machines', 'scene'],
   ['an assembly line with a rover and an arm', 'scene'],
+  ['a quad pod robot', 'quadruped'],
+  ['a quad-legged robot dog', 'quadruped'],
+  ['a rover with two arms', 'rover'],
+  ['a humanoid with two arms', 'humanoid'],
+  ['a four-wheel rover', 'rover'],
+  ['two drones that follow me', 'drone'],
+  ['a fleet of drones', 'drone'],
 ]
 
 // The parser is allowed to emit these; every one of them must have a builder,
