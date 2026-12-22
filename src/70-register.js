@@ -55,20 +55,26 @@ const plugin = {
       // console unavailable (SSR/test harness) — never fatal
     }
 
-    ctx.contribution(ROUTES_AREA, {
+    // The host's surface is ctx.register({ id, area, … }) — one call per area.
+    // ctx.contribution() was an older shape that no longer exists: calling it
+    // throws, the loader drops the whole plugin, and the user sees "rigforge
+    // failed to register" with no page at all.
+    ctx.register({
       id: 'rigforge.page',
-      data: { path: ROUTE },
-      title: 'Rigforge',
+      area: ROUTES_AREA,
+      data: { path: ROUTE, title: 'Rigforge' },
       render: () => h(Studio),
     })
 
-    ctx.contribution(SIDEBAR_NAV_AREA, {
+    ctx.register({
       id: 'rigforge.nav',
+      area: SIDEBAR_NAV_AREA,
       data: { path: ROUTE, label: 'Rigforge', codicon: 'circuit-board' },
     })
 
-    const quick = (id, label, keywords, brief, detail) => ctx.contribution(PALETTE_AREA, {
+    const quick = (id, label, keywords, brief, detail) => ctx.register({
       id,
+      area: PALETTE_AREA,
       data: {
         label,
         keywords,
@@ -88,13 +94,14 @@ const plugin = {
     quick('rigforge.open', 'Rigforge: build studio', ['robot', 'hardware', 'cad', '3d', 'esp32'], null, 'Robots and printed machines, spec’d end to end')
     quick('rigforge.humanoid', 'Rigforge: new humanoid', ['humanoid', 'biped', 'bipedal robot'], PRESETS.find((p) => p.brief.archetype === 'humanoid').brief, '23-joint biped, sized honestly')
     quick('rigforge.robot', 'Rigforge: new full robot', ['full robot', 'mobile manipulator', 'arm on a base'], PRESETS.find((p) => p.brief.archetype === 'robot').brief, '4WD base + 5-DoF arm + head, sized as one machine')
-    quick('rigforge.arm', 'Rigforge: new robot arm', ['servo', 'arm', 'manipulator'], PRESETS[0].brief, '5-DoF arm with sized servos')
-    quick('rigforge.rover', 'Rigforge: new rover', ['rover', 'wheels', 'drive'], PRESETS[1].brief, '4WD rover with torque + runtime maths')
-    quick('rigforge.quad', 'Rigforge: new quadruped', ['quadruped', 'walking', 'servos'], PRESETS[2].brief, '12-servo gait machine')
-    quick('rigforge.gadget', 'Rigforge: new ESP32 device', ['esp32', 'sensor', 'enclosure'], PRESETS[4].brief, 'Desk device with a printed case')
+    quick('rigforge.arm', 'Rigforge: new robot arm', ['servo', 'arm', 'manipulator'], PRESETS.find((p) => p.id === 'arm').brief, '5-DoF arm with sized servos')
+    quick('rigforge.rover', 'Rigforge: new rover', ['rover', 'wheels', 'drive'], PRESETS.find((p) => p.id === 'rover').brief, '4WD rover with torque + runtime maths')
+    quick('rigforge.quad', 'Rigforge: new quadruped', ['quadruped', 'walking', 'servos'], PRESETS.find((p) => p.id === 'quad').brief, '12-servo gait machine')
+    quick('rigforge.gadget', 'Rigforge: new ESP32 device', ['esp32', 'sensor', 'enclosure'], PRESETS.find((p) => p.id === 'desk').brief, 'Desk device with a printed case')
 
-    ctx.contribution(TRANSCRIPT_DIRECTIVE_AREA, {
+    ctx.register({
       id: 'rigforge.directive',
+      area: TRANSCRIPT_DIRECTIVE_AREA,
       data: {
         name: 'rigforge',
         render: (props) => h(DirectiveCard, { attrs: props.attrs || {} }),

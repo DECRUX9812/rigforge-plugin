@@ -281,7 +281,7 @@ function solveChainIK(design, chain, target, tipWorld, iters = 6) {
       const cz = a[0] * b[1] - a[1] * b[0]
       const ang = Math.atan2(cx * ax[0] + cy * ax[1] + cz * ax[2], a[0] * b[0] + a[1] * b[1] + a[2] * b[2])
       // yaw joints read positive CCW about +axis; pitch 'y' is inverted like applyChain
-      const sign = j.axis === 'y' ? -1 : 1
+      const sign = (j.axis0 || j.axis) === 'y' ? -1 : 1
       let next = j.angle + (sign * ang * 180) / Math.PI
       next = Math.min(j.max, Math.max(j.min, next))
       j.angle = next
@@ -338,7 +338,9 @@ function benchOverlay(design, mat) {
  * Runs in design space (mm); the page's chassis transform carries it.
  */
 function wireOverlay(design, harness) {
-  if (!harness || !harness.rows || !harness.rows.length) return null
+  // Scenes carry per-machine homes (harness.home === null) — one shared home
+  // point would draw wires to a fictional driver bay, so cables stay off.
+  if (!harness || !harness.home || !harness.rows || !harness.rows.length) return null
   const chains = chainsFor(design)
   const byId = new Map(design.joints.map((j) => [j.id, j]))
   const colFor = {
