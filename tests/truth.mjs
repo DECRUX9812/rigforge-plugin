@@ -1934,6 +1934,8 @@ check('scene mode: machines compose on one bench, keep own kinematics and BOM', 
   const smuggle = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'iot', archetype: 'scene' }, { preset: 'arm' }] })
   assert(smuggle.design.notes.some((n) => n.includes('not a buildable')), 'nested scene via archetype override must be refused')
   assert(smuggle.design.joints.length === 5 && smuggle.design.joints.every((jj) => jj.id.startsWith('s0-')), 'only the arm should survive the nested-scene refusal')
+  const alias = A.composeDesign({ archetype: 'scene', scene: [{ archetype: 'quad' }] })
+  assert(alias.design.joints.length === 12 && alias.design.joints.every((jj) => jj.id.startsWith('s0-')), 'preset-id alias must build its machine')
   // workshop prose names a single machine; only an explicit lineup routes to scene
   assert(A.parseBrief('a 5-DoF arm for my workshop bench').archetype === 'arm', 'workshop prose must route to arm')
   assert(A.parseBrief('a lineup: pick-and-place arm, survey rover and a sensor node sharing one bench').archetype === 'scene', 'lineup prose must route to scene')

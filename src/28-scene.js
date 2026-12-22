@@ -25,8 +25,10 @@ function sceneMachine(spec, material) {
   const preset = PRESETS.find((p) => p.id === spec.preset || p.brief.archetype === spec.preset || p.id === spec.archetype)
   // A spec-level archetype overrides the preset, so validate the value that
   // will actually be built — not the preset's — or a slot can smuggle in an
-  // unknown archetype (silently an arm) or a nested scene.
-  const arch = spec.archetype || (preset ? preset.brief.archetype : spec.preset)
+  // unknown archetype (silently an arm) or a nested scene. A preset id in the
+  // archetype field ('quad', 'grip', 'desk') resolves to its real archetype.
+  const alias = spec.archetype ? PRESETS.find((p) => p.id === spec.archetype) : null
+  const arch = alias ? alias.brief.archetype : (spec.archetype || (preset ? preset.brief.archetype : spec.preset))
   // composeDesign falls through to the arm builder for unknown archetypes —
   // a scene slot must name a real machine or be refused, not silently arm.
   const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom']
