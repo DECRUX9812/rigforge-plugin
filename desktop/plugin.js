@@ -8791,25 +8791,20 @@ function createJointSim(design, analysis) {
           continue
         }
         if (Math.abs(err) < 0.01) { state.vel[i] = 0; continue }
-        if (j.slide) {
-          // rail/belt vs leadscrew differ by ~20× — j.slideSpeed carries the
-          // axis's real rate (gantry sets 250 belt / 12 screw); 45 is the
-          // stock-rail fallback the jaw and generic slides already used
-          const spd = j.slideSpeed || 45
-          const step = Math.sign(err) * Math.min(Math.abs(err), spd * dt)
-          state.angles[i] = a + step
-          state.vel[i] = step / Math.max(dt, 1e-4)
-          moved = true
-          continue
-        }
         const part = state.servoKey[i] ? PARTS[state.servoKey[i]] : null
         // Datasheet-shaped torque-speed curve: full rated speed at zero load,
         // easing to ~0 as gravity torque approaches stall — no artificial
         // floor, so a joint at 90% stall genuinely crawls before it stalls.
+        // Slides have no servo curve: rail/belt vs leadscrew differ by ~20× —
+        // j.slideSpeed carries the axis's real rate (gantry sets 250 belt /
+        // 12 screw); 45 is the stock-rail fallback the jaw and generic slides
+        // already used.
         const loadR = state.loadNm[i] / Math.max(state.stallNm[i], 1e-6)
-        const dps = part && part.speed
-          ? (60 / part.speed) * Math.pow(Math.max(0, 1 - Math.min(loadR, 1)), 0.75)
-          : 200
+        const dps = j.slide
+          ? (j.slideSpeed || 45)
+          : part && part.speed
+            ? (60 / part.speed) * Math.pow(Math.max(0, 1 - Math.min(loadR, 1)), 0.75)
+            : 200
         // ── inertia, not a rate clamp ─────────────────────────────────────
         // The joint used to jump straight to its datasheet speed, which reads as
         // an animation: no mass, no overshoot, no settle. A servo has rotor
