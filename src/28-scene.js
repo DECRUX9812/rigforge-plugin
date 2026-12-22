@@ -127,7 +127,8 @@ function buildScene(brief) {
     // Firmware is per-machine too — keep each member's own sketch for the
     // composite doc firmwareFor emits.
     d._memberFirmware = d._memberFirmware || []
-    d._memberFirmware.push({ label, file: `${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ino`, code: out.design.firmware })
+    const memberServos = sd.parts.reduce((n, p) => (PARTS[p.key] && PARTS[p.key].cat === 'servo' ? n + p.qty : n), 0)
+    d._memberFirmware.push({ label, file: `${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ino`, code: out.design.firmware, servos: memberServos })
     // A machine that fails its own checks fails the scene — the lineup is
     // only as buildable as its weakest member.
     for (const c of (out.design.checks || []).filter((c) => c.level === 'fail'))

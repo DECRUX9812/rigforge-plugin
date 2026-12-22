@@ -521,10 +521,22 @@ check('firmware channel count equals the servos in the BOM', () => {
   eachPreset((p, { design }) => {
     const servos = design.parts.reduce((n, x) => (A.PARTS[x.key]?.cat === 'servo' ? n + x.qty : n), 0)
     const fw = design.firmware || ''
-    const m = fw.match(/SERVO_COUNT\s*=\s*(\d+)/)
-    if (m) {
-      declared += 1
-      assert(Number(m[1]) === servos, `${p.id}: firmware drives ${m[1]} servos, BOM buys ${servos}`)
+    if (design.archetype === 'scene') {
+      // A scene is several independent MCUs: each member sketch declares its
+      // own channel count, so check each against that member's BOM servos.
+      for (const mem of design._memberFirmware || []) {
+        const mm = (mem.code || '').match(/SERVO_COUNT\s*=\s*(\d+)/)
+        if (mm) {
+          declared += 1
+          assert(Number(mm[1]) === mem.servos, `${p.id} · ${mem.label}: firmware drives ${mm[1]} servos, BOM buys ${mem.servos}`)
+        }
+      }
+    } else {
+      const m = fw.match(/SERVO_COUNT\s*=\s*(\d+)/)
+      if (m) {
+        declared += 1
+        assert(Number(m[1]) === servos, `${p.id}: firmware drives ${m[1]} servos, BOM buys ${servos}`)
+      }
     }
     if (servos === 0) {
       assert(!/SERVO_COUNT/.test(fw), `${p.id}: servo code with no servo in the BOM`)
