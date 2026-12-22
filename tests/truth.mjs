@@ -1203,12 +1203,16 @@ check('joint sim: slew speed derates with gravity load, dies near stall', () => 
   let checked = 0, worst = 0
   for (const x of m) {
     if (x.lr < 0.05 || x.lr > 0.97 || x.dps < 1 || x.err < 2) continue
-    const lag = 1 - Math.exp(-0.1 / 0.05) // 6 frames at 1/60, τ = 50ms
+    // exact lag of the discrete update: two 1/240 steps then six 1/60 steps,
+    // each v += (vCmd − v)·min(1, dt/τ) with τ = 50ms
+    const a1 = Math.min(1, (1 / 240) / 0.05)
+    const a2 = Math.min(1, (1 / 60) / 0.05)
+    const lag = 1 - (1 - a1) * (1 - a1) * Math.pow(1 - a2, 6)
     const expect = x.rated * Math.pow(1 - Math.min(x.lr, 1), 0.75) * lag
     worst = Math.max(worst, Math.abs(x.dps - expect) / Math.max(expect, 1))
     checked++
   }
-  assert(checked >= 1, `no joint was both loaded and moving — curve untested`)
+  assert(checked >= 3, `only ${checked} joints carried measurable load — curve untested`)
   assert(worst < 0.15, `slew speed deviates ${Math.round(worst * 100)}% from torque-speed curve`)
   const heavy = m.filter((x) => x.lr > 0.8)
   if (heavy.length) {
@@ -1925,6 +1929,16 @@ check('scene mode: machines compose on one bench, keep own kinematics and BOM', 
   assert(JSON.stringify(again.design.joints) === JSON.stringify(design.joints), 'scene must be deterministic')
   const overloaded = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'arm', payloadKg: 99 }, { preset: 'iot' }] })
   assert(overloaded.design.checks.some((c) => c.level === 'fail' && /arm/i.test(c.msg)), 'member failure must fail the scene')
+  // a spec-level archetype cannot smuggle an unknown machine or a nested scene,
+  // while a preset id alias ('quad') still resolves to its real machine
+  const bogus = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'rover', archetype: 'bogus' }, { preset: 'iot' }] })
+  assert(bogus.design.notes.some((n) => n.includes('not a buildable')), 'unknown slot archetype must be refused')
+  assert(bogus.design.joints.length === 0 && bogus.design.nodes.every((n) => n.id.startsWith('s0-')), 'refused slot must not build an arm')
+  const smuggle = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'iot', archetype: 'scene' }, { preset: 'arm' }] })
+  assert(smuggle.design.notes.some((n) => n.includes('not a buildable')), 'nested scene via archetype override must be refused')
+  assert(smuggle.design.joints.length === 5 && smuggle.design.joints.every((jj) => jj.id.startsWith('s0-')), 'only the arm should survive the nested-scene refusal')
+  const alias = A.composeDesign({ archetype: 'scene', scene: [{ archetype: 'quad' }] })
+  assert(alias.design.joints.length === 12 && alias.design.joints.every((jj) => jj.id.startsWith('s0-')), 'preset-id alias must build its machine')
   return `${prefixes.length} machines · ${design.nodes.length} nodes · ${design.joints.length} joints · ${analysis.power.systems} power systems`
 })
 

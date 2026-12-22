@@ -1883,7 +1883,7 @@ function buildDrone(brief) {
 
   // ── what you buy ─────────────────────────────────────────────────────────
   addPart(d, motorKey, 4, 'Drive')
-  addPart(d, propKey, 4, 'Lift')
+  addPart(d, propKey, 1, 'Lift')
   addPart(d, 'esc4in1', 1, 'Drive')
   addPart(d, 'fc405', 1, 'Flight control')
   addPart(d, battKey, 1, 'Power')
@@ -3574,12 +3574,17 @@ const SCENE_DEFAULT = [
 function sceneMachine(spec, material) {
   if (!spec || typeof spec !== 'object') return null
   const preset = PRESETS.find((p) => p.id === spec.preset || p.brief.archetype === spec.preset || p.id === spec.archetype)
-  const arch = preset ? preset.brief.archetype : spec.archetype || spec.preset
+  // A spec-level archetype overrides the preset, so validate the value that
+  // will actually be built — not the preset's — or a slot can smuggle in an
+  // unknown archetype (silently an arm) or a nested scene. A preset id in the
+  // archetype field ('quad', 'grip', 'desk') resolves to its real archetype.
+  const alias = spec.archetype ? PRESETS.find((p) => p.id === spec.archetype) : null
+  const arch = alias ? alias.brief.archetype : (spec.archetype || (preset ? preset.brief.archetype : spec.preset))
   // composeDesign falls through to the arm builder for unknown archetypes —
   // a scene slot must name a real machine or be refused, not silently arm.
   const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom']
   if (!arch || arch === 'scene' || !BUILDABLE.includes(arch)) return null
-  const brief = { ...(preset ? preset.brief : { archetype: arch }), ...spec }
+  const brief = { ...(preset ? preset.brief : {}), ...spec, archetype: arch }
   delete brief.scene
   delete brief.preset
   // Material is a scene-level decision — print packing and cost assume one
@@ -7808,7 +7813,7 @@ function solveChainIK(design, chain, target, tipWorld, iters = 6) {
       const cz = a[0] * b[1] - a[1] * b[0]
       const ang = Math.atan2(cx * ax[0] + cy * ax[1] + cz * ax[2], a[0] * b[0] + a[1] * b[1] + a[2] * b[2])
       // yaw joints read positive CCW about +axis; pitch 'y' is inverted like applyChain
-      const sign = j.axis === 'y' ? -1 : 1
+      const sign = (j.axis0 || j.axis) === 'y' ? -1 : 1
       let next = j.angle + (sign * ang * 180) / Math.PI
       next = Math.min(j.max, Math.max(j.min, next))
       j.angle = next
@@ -8655,7 +8660,7 @@ function jointLoadNm(design, mat, poseAngles, extras) {
     for (const e of extras || []) {
       if (!e || !(e.massG > 0)) continue
       // hang it 35mm below the tip node — a gripped block sits under the jaw
-      const host = design.nodes.find((n) => n.joint === e.joint)
+      const host = e.node || design.nodes.find((n) => n.joint === e.joint)
       const base = host ? benchNodeWorld(design, chains, host) : [0, 0, 0]
       loads.push({ joint: e.joint, w: [base[0], base[1], base[2] - (e.dz || 35)], g: e.massG * 9.81e-3 })
     }
@@ -8716,8 +8721,9 @@ function createJointSim(design, analysis) {
   // can ever stall.
   const payloadG = Math.max(0, ((design.brief && design.brief.payloadKg) || 0) * 1000)
   const tipChain = typeof armTipChain === 'function' ? armTipChain(design) : null
-  const tipJoint = (tipChain && tipChain.tipNode && tipChain.tipNode.joint) || (n ? joints[n - 1].id : null)
-  const extras = payloadG > 0 && tipJoint ? [{ joint: tipJoint, massG: payloadG }] : []
+  const tipNode = tipChain && tipChain.tipNode ? tipChain.tipNode : null
+  const tipJoint = tipNode ? tipNode.joint : null
+  const extras = payloadG > 0 && tipJoint ? [{ joint: tipJoint, node: tipNode, massG: payloadG }] : []
 
   function refreshLoad(now) {
     if (now - state._loadAt < LOAD_MS) return
@@ -8785,25 +8791,20 @@ function createJointSim(design, analysis) {
           continue
         }
         if (Math.abs(err) < 0.01) { state.vel[i] = 0; continue }
-        if (j.slide) {
-          // rail/belt vs leadscrew differ by ~20× — j.slideSpeed carries the
-          // axis's real rate (gantry sets 250 belt / 12 screw); 45 is the
-          // stock-rail fallback the jaw and generic slides already used
-          const spd = j.slideSpeed || 45
-          const step = Math.sign(err) * Math.min(Math.abs(err), spd * dt)
-          state.angles[i] = a + step
-          state.vel[i] = step / Math.max(dt, 1e-4)
-          moved = true
-          continue
-        }
         const part = state.servoKey[i] ? PARTS[state.servoKey[i]] : null
         // Datasheet-shaped torque-speed curve: full rated speed at zero load,
         // easing to ~0 as gravity torque approaches stall — no artificial
         // floor, so a joint at 90% stall genuinely crawls before it stalls.
+        // Slides have no servo curve: rail/belt vs leadscrew differ by ~20× —
+        // j.slideSpeed carries the axis's real rate (gantry sets 250 belt /
+        // 12 screw); 45 is the stock-rail fallback the jaw and generic slides
+        // already used.
         const loadR = state.loadNm[i] / Math.max(state.stallNm[i], 1e-6)
-        const dps = part && part.speed
-          ? (60 / part.speed) * Math.pow(Math.max(0, 1 - Math.min(loadR, 1)), 0.75)
-          : 200
+        const dps = j.slide
+          ? (j.slideSpeed || 45)
+          : part && part.speed
+            ? (60 / part.speed) * Math.pow(Math.max(0, 1 - Math.min(loadR, 1)), 0.75)
+            : 200
         // ── inertia, not a rate clamp ─────────────────────────────────────
         // The joint used to jump straight to its datasheet speed, which reads as
         // an animation: no mass, no overshoot, no settle. A servo has rotor
@@ -12281,14 +12282,15 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
   const onDown = (e) => {
     const node = nodeUnder(e)
     if (node) {
+      const rect = ref.current.getBoundingClientRect()
       grab.current = {
         node,
         z0: node.pos[2],
-        rect: ref.current.getBoundingClientRect(),
+        rect,
         start: unprojectToPlane(
-          e.clientX - ref.current.getBoundingClientRect().left,
-          e.clientY - ref.current.getBoundingClientRect().top,
-          node.pos[2], cam, target, ref.current.width, ref.current.height,
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          node.pos[2], cam, target, rect.width, rect.height,
         ),
         last: null,
       }
@@ -12307,7 +12309,7 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       const rect = g.rect
       const p = unprojectToPlane(
         e.clientX - rect.left, e.clientY - rect.top,
-        g.z0, cam, target, cv.width, cv.height,
+        g.z0, cam, target, rect.width, rect.height,
       )
       if (!p || !g.start) return
       // 1mm snap: a part that cannot sit on the integer millimetre is a part
@@ -15452,6 +15454,7 @@ function Studio() {
   // number that lies about it.
   const [moves, setMoves] = useState({})
   const [reAnalysis, setReAnalysis] = useState(null)
+  const grabBase = useRef([0, 0])
   const design = useMemo(() => {
     const ids = Object.keys(moves)
     if (!ids.length) return spec.design
@@ -15466,13 +15469,14 @@ function Studio() {
   const movesKey = useMemo(() => JSON.stringify(moves), [moves])
   const analysis = reAnalysis && reAnalysis.key === movesKey ? reAnalysis.value : spec.analysis
   const dropNode = useCallback((id, dx, dy) => {
-    const next = { ...moves, [id]: [dx, dy] }
+    const base = grabBase.current
+    const next = { ...moves, [id]: [base[0] + dx, base[1] + dy] }
     setMoves(next)
     const nodes = spec.design.nodes.map((n) => {
       const m = next[n.id]
       return m ? { ...n, pos: [n.pos[0] + m[0], n.pos[1] + m[1], n.pos[2]] } : n
     })
-    setReAnalysis({ key: JSON.stringify(next), value: analyze({ ...spec.design, nodes }) })
+    setReAnalysis({ key: JSON.stringify(next), value: analyze({ ...spec.design, nodes, checks: [...(spec.design.checks || [])] }) })
     // instrumentation for the interaction harness: a drop must recompute, and a
     // test that cannot see the recompute cannot tell a tool from a screenshot
     globalThis.__rfStats = { ...(globalThis.__rfStats || {}), drops: ((globalThis.__rfStats || {}).drops || 0) + 1 }
@@ -16905,7 +16909,8 @@ function Studio() {
         h(Viewport, {
           mesh: viewMesh, cam, setCam, opts: viewOpts, design, analysis,
           overlay: ovAll, focus: camFocus,
-          onMoveNode: (id, dx, dy) => setMoves((m) => ({ ...m, [id]: [dx, dy] })),
+          onGrab: (id) => { grabBase.current = moves[id] || [0, 0] },
+          onMoveNode: (id, dx, dy) => setMoves((m) => ({ ...m, [id]: [grabBase.current[0] + dx, grabBase.current[1] + dy] })),
           onDropNode: dropNode,
           movedCount: Object.keys(moves).length,
           onResetMoves: () => { setMoves({}); setReAnalysis(null) },
@@ -17823,10 +17828,10 @@ const plugin = {
     quick('rigforge.open', 'Rigforge: build studio', ['robot', 'hardware', 'cad', '3d', 'esp32'], null, 'Robots and printed machines, spec’d end to end')
     quick('rigforge.humanoid', 'Rigforge: new humanoid', ['humanoid', 'biped', 'bipedal robot'], PRESETS.find((p) => p.brief.archetype === 'humanoid').brief, '23-joint biped, sized honestly')
     quick('rigforge.robot', 'Rigforge: new full robot', ['full robot', 'mobile manipulator', 'arm on a base'], PRESETS.find((p) => p.brief.archetype === 'robot').brief, '4WD base + 5-DoF arm + head, sized as one machine')
-    quick('rigforge.arm', 'Rigforge: new robot arm', ['servo', 'arm', 'manipulator'], PRESETS[0].brief, '5-DoF arm with sized servos')
-    quick('rigforge.rover', 'Rigforge: new rover', ['rover', 'wheels', 'drive'], PRESETS[1].brief, '4WD rover with torque + runtime maths')
-    quick('rigforge.quad', 'Rigforge: new quadruped', ['quadruped', 'walking', 'servos'], PRESETS[2].brief, '12-servo gait machine')
-    quick('rigforge.gadget', 'Rigforge: new ESP32 device', ['esp32', 'sensor', 'enclosure'], PRESETS[4].brief, 'Desk device with a printed case')
+    quick('rigforge.arm', 'Rigforge: new robot arm', ['servo', 'arm', 'manipulator'], PRESETS.find((p) => p.id === 'arm').brief, '5-DoF arm with sized servos')
+    quick('rigforge.rover', 'Rigforge: new rover', ['rover', 'wheels', 'drive'], PRESETS.find((p) => p.id === 'rover').brief, '4WD rover with torque + runtime maths')
+    quick('rigforge.quad', 'Rigforge: new quadruped', ['quadruped', 'walking', 'servos'], PRESETS.find((p) => p.id === 'quad').brief, '12-servo gait machine')
+    quick('rigforge.gadget', 'Rigforge: new ESP32 device', ['esp32', 'sensor', 'enclosure'], PRESETS.find((p) => p.id === 'desk').brief, 'Desk device with a printed case')
 
     contribute(TRANSCRIPT_DIRECTIVE_AREA, {
       id: 'rigforge.directive',
