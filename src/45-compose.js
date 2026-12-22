@@ -65,11 +65,11 @@ const PRESETS = [
  */
 const ARCH_TERMS = [
   ['scene', [
-    /\b(?:two|three|four|five|several|multiple|a few)\b[^.]{0,24}\b(?:robots?|machines?|arms?|rovers?|drones?)\b/,
-    /lineup|line.?up|assembly line|production line|fleet of|bench of machines/,
+    /\b(?:two|three|four|five|several|multiple|a few)\s+(?:robots|machines|rovers)\b/,
+    /lineup|line.?up|assembly line|production line|fleet of (?:robots|machines|arms|rovers)|bench of machines/,
   ]],
   ['drone', [
-    /\bdrones?\b/, /quad.?copter/, /\bquad\b/, /multirotor|hexacopter/,
+    /\bdrones?\b/, /quad.?copter/, /multirotor|hexacopter/,
     /\bfpv\b/, /\buav\b/, /flying|airborne/, /propellers?|copter/,
   ]],
   ['gantry', [
@@ -87,12 +87,12 @@ const ARCH_TERMS = [
   ]],
   ['humanoid', [ /humanoid/, /biped|two.?leg/, /android|mannequin/ ]],
   ['robot', [
-    /full robot|whole robot/, /mobile manipulator/,
-    /robot arm on a (rover|base|chassis)/, /drive.*(and|&).*(grab|pick)/,
+    [/full robot|whole robot/, 3], [/mobile manipulator/, 3],
+    [/robot arm on a (rover|base|chassis)/, 3], [/drive.*(and|&).*(grab|pick)/, 3],
   ]],
   ['quadruped', [ /quadruped|quad pod/, /four.?leg/, /walking|\bdog\b|trot/ ]],
   ['gripper', [
-    /gripper|claw|\bjaw\b/, /end.?effector/, /\bgrab\b|clamp|pinch|squeeze/,
+    /gripper|claw|\bjaw/, /end.?effector/, /\bgrab|clamp|pinch|squeeze/,
     /hold (an? )?(egg|cup|block)/,
   ]],
   ['arm', [
@@ -100,7 +100,7 @@ const ARCH_TERMS = [
     /\bsort(s|ing|ed)?\b/, /\bweld(s|ing)?\b/, /assembly robot/,
   ]],
   ['rover', [
-    /rover/, /\bcar\b|robot car/, /\btank\b/, /wheels?|mecanum/, /\bdrive\b|chassis/,
+    /rover/, /\bcar\b|robot car/, /\btank\b/, /wheels?|mecanum/, /\bdriv|chassis/,
     /vacuum|roomba|sweeper/, /mower|lawn|tractor/,
   ]],
 ]
@@ -110,10 +110,14 @@ function matchArchetype(text) {
   let best = null
   ARCH_TERMS.forEach(([id, terms], order) => {
     let score = 0
-    for (const re of terms) if (re.test(t)) score += 1
+    for (const term of terms) {
+      const re = Array.isArray(term) ? term[0] : term
+      const w = Array.isArray(term) ? term[1] : 1
+      if (re.test(t)) score += w
+    }
     if (!score) return
     // strict >, so an earlier (more specialised) archetype wins a tie
-    if (!best || score > best.score) best = { id, archetype: id, score, order, confident: score >= 2, matched: true }
+    if (!best || score > best.score) best = { id, archetype: id, score, order, confident: true, matched: true }
   })
   if (best) return best
   // "a robot that carries 40 kg of soil" names no chassis, but it is plainly a
