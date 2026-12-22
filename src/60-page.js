@@ -605,6 +605,7 @@ function Studio() {
   // number that lies about it.
   const [moves, setMoves] = useState({})
   const [reAnalysis, setReAnalysis] = useState(null)
+  const grabBase = useRef([0, 0])
   const design = useMemo(() => {
     const ids = Object.keys(moves)
     if (!ids.length) return spec.design
@@ -619,13 +620,14 @@ function Studio() {
   const movesKey = useMemo(() => JSON.stringify(moves), [moves])
   const analysis = reAnalysis && reAnalysis.key === movesKey ? reAnalysis.value : spec.analysis
   const dropNode = useCallback((id, dx, dy) => {
-    const next = { ...moves, [id]: [dx, dy] }
+    const base = grabBase.current
+    const next = { ...moves, [id]: [base[0] + dx, base[1] + dy] }
     setMoves(next)
     const nodes = spec.design.nodes.map((n) => {
       const m = next[n.id]
       return m ? { ...n, pos: [n.pos[0] + m[0], n.pos[1] + m[1], n.pos[2]] } : n
     })
-    setReAnalysis({ key: JSON.stringify(next), value: analyze({ ...spec.design, nodes }) })
+    setReAnalysis({ key: JSON.stringify(next), value: analyze({ ...spec.design, nodes, checks: [...(spec.design.checks || [])] }) })
     // instrumentation for the interaction harness: a drop must recompute, and a
     // test that cannot see the recompute cannot tell a tool from a screenshot
     globalThis.__rfStats = { ...(globalThis.__rfStats || {}), drops: ((globalThis.__rfStats || {}).drops || 0) + 1 }
@@ -2058,7 +2060,8 @@ function Studio() {
         h(Viewport, {
           mesh: viewMesh, cam, setCam, opts: viewOpts, design, analysis,
           overlay: ovAll, focus: camFocus,
-          onMoveNode: (id, dx, dy) => setMoves((m) => ({ ...m, [id]: [dx, dy] })),
+          onGrab: (id) => { grabBase.current = moves[id] || [0, 0] },
+          onMoveNode: (id, dx, dy) => setMoves((m) => ({ ...m, [id]: [grabBase.current[0] + dx, grabBase.current[1] + dy] })),
           onDropNode: dropNode,
           movedCount: Object.keys(moves).length,
           onResetMoves: () => { setMoves({}); setReAnalysis(null) },

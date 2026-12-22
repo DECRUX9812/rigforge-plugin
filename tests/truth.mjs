@@ -1925,6 +1925,16 @@ check('scene mode: machines compose on one bench, keep own kinematics and BOM', 
   assert(JSON.stringify(again.design.joints) === JSON.stringify(design.joints), 'scene must be deterministic')
   const overloaded = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'arm', payloadKg: 99 }, { preset: 'iot' }] })
   assert(overloaded.design.checks.some((c) => c.level === 'fail' && /arm/i.test(c.msg)), 'member failure must fail the scene')
+  // a spec-level archetype cannot smuggle an unknown machine or a nested scene,
+  // while a preset id alias ('quad') still resolves to its real machine
+  const bogus = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'rover', archetype: 'bogus' }, { preset: 'iot' }] })
+  assert(bogus.design.notes.some((n) => n.includes('not a buildable')), 'unknown slot archetype must be refused')
+  assert(bogus.design.joints.length === 0 && bogus.design.nodes.every((n) => n.id.startsWith('s0-')), 'refused slot must not build an arm')
+  const smuggle = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'iot', archetype: 'scene' }, { preset: 'arm' }] })
+  assert(smuggle.design.notes.some((n) => n.includes('not a buildable')), 'nested scene via archetype override must be refused')
+  assert(smuggle.design.joints.length === 5 && smuggle.design.joints.every((jj) => jj.id.startsWith('s0-')), 'only the arm should survive the nested-scene refusal')
+  const alias = A.composeDesign({ archetype: 'scene', scene: [{ archetype: 'quad' }] })
+  assert(alias.design.joints.length === 12 && alias.design.joints.every((jj) => jj.id.startsWith('s0-')), 'preset-id alias must build its machine')
   return `${prefixes.length} machines · ${design.nodes.length} nodes · ${design.joints.length} joints · ${analysis.power.systems} power systems`
 })
 

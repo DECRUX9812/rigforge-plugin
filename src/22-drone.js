@@ -130,7 +130,7 @@ function buildDrone(brief) {
 
   // ── what you buy ─────────────────────────────────────────────────────────
   addPart(d, motorKey, 4, 'Drive')
-  addPart(d, propKey, 4, 'Lift')
+  addPart(d, propKey, 1, 'Lift')
   addPart(d, 'esc4in1', 1, 'Drive')
   addPart(d, 'fc405', 1, 'Flight control')
   addPart(d, battKey, 1, 'Power')
