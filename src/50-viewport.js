@@ -1151,14 +1151,15 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
   const onDown = (e) => {
     const node = nodeUnder(e)
     if (node) {
+      const rect = ref.current.getBoundingClientRect()
       grab.current = {
         node,
         z0: node.pos[2],
-        rect: ref.current.getBoundingClientRect(),
+        rect,
         start: unprojectToPlane(
-          e.clientX - ref.current.getBoundingClientRect().left,
-          e.clientY - ref.current.getBoundingClientRect().top,
-          node.pos[2], cam, target, ref.current.width, ref.current.height,
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          node.pos[2], cam, target, rect.width, rect.height,
         ),
         last: null,
       }
@@ -1177,7 +1178,7 @@ function Viewport({ mesh, cam, setCam, opts, design, analysis, overlay, focus, o
       const rect = g.rect
       const p = unprojectToPlane(
         e.clientX - rect.left, e.clientY - rect.top,
-        g.z0, cam, target, cv.width, cv.height,
+        g.z0, cam, target, rect.width, rect.height,
       )
       if (!p || !g.start) return
       // 1mm snap: a part that cannot sit on the integer millimetre is a part
