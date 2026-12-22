@@ -23,12 +23,15 @@ const SCENE_DEFAULT = [
 function sceneMachine(spec, material) {
   if (!spec || typeof spec !== 'object') return null
   const preset = PRESETS.find((p) => p.id === spec.preset || p.brief.archetype === spec.preset || p.id === spec.archetype)
-  const arch = preset ? preset.brief.archetype : spec.archetype || spec.preset
+  // A spec-level archetype overrides the preset, so validate the value that
+  // will actually be built — not the preset's — or a slot can smuggle in an
+  // unknown archetype (silently an arm) or a nested scene.
+  const arch = spec.archetype || (preset ? preset.brief.archetype : spec.preset)
   // composeDesign falls through to the arm builder for unknown archetypes —
   // a scene slot must name a real machine or be refused, not silently arm.
   const BUILDABLE = ['arm', 'rover', 'quadruped', 'gripper', 'gadget', 'robot', 'humanoid', 'gantry', 'iot', 'pcb', 'custom']
   if (!arch || arch === 'scene' || !BUILDABLE.includes(arch)) return null
-  const brief = { ...(preset ? preset.brief : { archetype: arch }), ...spec }
+  const brief = { ...(preset ? preset.brief : {}), ...spec, archetype: arch }
   delete brief.scene
   delete brief.preset
   // Material is a scene-level decision — print packing and cost assume one
@@ -106,7 +109,7 @@ function buildScene(brief) {
         pos: R(n.pos || [0, 0, 0]),
         // scene yaw about Z composes with the node euler as rz += yaw —
         // rotEuler applies rx→ry→rz, so Rz(θ)·R_node = Rz(θ+rz)·Ry·Rx
-        rot: n.rot ? [n.rot[0], n.rot[1], n.rot[2] + yaw] : n.rot,
+        rot: yaw || n.rot ? [n.rot?.[0] || 0, n.rot?.[1] || 0, (n.rot?.[2] || 0) + yaw] : n.rot,
         joint: n.joint ? prefix + n.joint : n.joint,
         slide: n.slide ? { ...n.slide, joint: prefix + n.slide.joint } : n.slide,
       })

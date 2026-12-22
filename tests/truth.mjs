@@ -1927,6 +1927,19 @@ check('scene mode: machines compose on one bench, keep own kinematics and BOM', 
   assert(JSON.stringify(again.design.joints) === JSON.stringify(design.joints), 'scene must be deterministic')
   const overloaded = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'arm', payloadKg: 99 }, { preset: 'iot' }] })
   assert(overloaded.design.checks.some((c) => c.level === 'fail' && /arm/i.test(c.msg)), 'member failure must fail the scene')
+  // a spec-level archetype cannot smuggle an unknown machine or a nested scene
+  const bogus = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'rover', archetype: 'bogus' }, { preset: 'iot' }] })
+  assert(bogus.design.notes.some((n) => n.includes('not a buildable')), 'unknown slot archetype must be refused')
+  assert(bogus.design.joints.length === 0 && bogus.design.nodes.every((n) => n.id.startsWith('s0-')), 'refused slot must not build an arm')
+  const smuggle = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'iot', archetype: 'scene' }, { preset: 'arm' }] })
+  assert(smuggle.design.notes.some((n) => n.includes('not a buildable')), 'nested scene via archetype override must be refused')
+  assert(smuggle.design.joints.length === 5 && smuggle.design.joints.every((jj) => jj.id.startsWith('s0-')), 'only the arm should survive the nested-scene refusal')
+  // workshop prose names a single machine; only an explicit lineup routes to scene
+  assert(A.parseBrief('a 5-DoF arm for my workshop bench').archetype === 'arm', 'workshop prose must route to arm')
+  assert(A.parseBrief('a lineup: pick-and-place arm, survey rover and a sensor node sharing one bench').archetype === 'scene', 'lineup prose must route to scene')
+  // yaw must rotate primitives that carry no rot of their own
+  const yawed = A.composeDesign({ archetype: 'scene', scene: [{ preset: 'arm', yaw: 90 }] })
+  assert(yawed.design.nodes.every((n) => n.rot && Math.abs(n.rot[2] - Math.PI / 2) < 1e-9), 'scene yaw must reach every node')
   const machineCount = new Set(design.nodes.map((n) => n.id.split('-')[0])).size
   return `${machineCount} machines · ${design.nodes.length} nodes · ${design.joints.length} joints · ${analysis.power.systems} power systems`
 })
